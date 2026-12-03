@@ -15,6 +15,7 @@ the `socket-serial-ports` branch of
 | [docs/wiring.svg](docs/wiring.svg) | Wiring diagram, ESP32-S3-ETH (USB link and UART link) |
 | [docs/wiring-p4.svg](docs/wiring-p4.svg) | Wiring diagram, ESP32-P4-ETH (USB link, UART link and status LED) |
 | [docs/FPVGateC5MK.md](docs/FPVGateC5MK.md) | Running FPVGate C5MK on the C5 instead of Widscan58: USB link now, UART link planned (with [wiring](docs/wiring-p4-c5mk.svg) and [USB session](docs/c5mk-usb-session.svg) diagrams) |
+| [docs/Receiver-methods.md](docs/Receiver-methods.md) | How Widscan58 and C5MK measure 5.8 GHz: methods, pros and cons |
 | [TODO.md](TODO.md) | What's done and what's next |
 | [bridge/](bridge/) | Firmware for the Waveshare ESP32-S3-ETH bridge (`esp32s3eth`) and the ESP32-P4-ETH (`esp32p4eth`; rev v3.x chip, not yet tested with a C5) (PlatformIO, ESP-IDF) |
 | [c5-uart-link/](c5-uart-link/) | Patch for the C5 firmware, only for the UART link |
