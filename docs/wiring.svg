@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="640" viewBox="0 0 920 640" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">
+  <rect width="920" height="640" fill="#ffffff"/>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+
+  <!-- ===== Option A: LINK USB ===== -->
+  <text x="20" y="32" font-size="17" font-weight="bold" fill="#111">Option A: LINK USB (bridge default; stock Widscan58 C5 firmware)</text>
+
+  <rect x="20" y="70" width="130" height="64" rx="6" fill="#eef2f7" stroke="#556"/>
+  <text x="85" y="97" text-anchor="middle" fill="#111" font-weight="bold">PoE switch</text>
+  <text x="85" y="115" text-anchor="middle" fill="#333">802.3af</text>
+
+  <line x1="150" y1="102" x2="270" y2="102" stroke="#2a6" stroke-width="5"/>
+  <text x="210" y="92" text-anchor="middle" fill="#2a6">Cat5e, ≤100 m</text>
+  <text x="210" y="124" text-anchor="middle" fill="#555" font-size="11">power + data</text>
+
+  <rect x="270" y="55" width="270" height="110" rx="8" fill="#f4f0e8" stroke="#665"/>
+  <text x="405" y="80" text-anchor="middle" font-weight="bold" fill="#111">Waveshare ESP32-S3-ETH</text>
+  <text x="405" y="98" text-anchor="middle" fill="#333">+ PoE module (B), bridge firmware</text>
+  <text x="405" y="116" text-anchor="middle" fill="#333">W5500 Ethernet · TCP 2217 / 2218</text>
+  <rect x="262" y="88" width="16" height="28" fill="#888"/>
+  <text x="300" y="150" fill="#555" font-size="11">RJ45</text>
+  <rect x="532" y="92" width="14" height="22" rx="3" fill="#555"/>
+  <text x="470" y="150" fill="#555" font-size="11">USB-C (host)</text>
+
+  <line x1="546" y1="103" x2="666" y2="103" stroke="#335" stroke-width="5"/>
+  <text x="606" y="92" text-anchor="middle" fill="#335">USB-C ⇄ USB-C</text>
+  <text x="606" y="124" text-anchor="middle" fill="#555" font-size="11">data + 5 V from PoE</text>
+
+  <rect x="666" y="60" width="230" height="90" rx="8" fill="#e9f3ec" stroke="#465"/>
+  <rect x="660" y="92" width="14" height="22" rx="3" fill="#555"/>
+  <text x="786" y="88" text-anchor="middle" font-weight="bold" fill="#111">Seeed XIAO ESP32-C5</text>
+  <text x="786" y="106" text-anchor="middle" fill="#333">Widscan58 firmware</text>
+  <text x="786" y="124" text-anchor="middle" fill="#333">RotorHazard mode (boot default)</text>
+
+  <text x="20" y="196" fill="#333">Bridge settings: <tspan font-family="Consolas, monospace">LINK USB</tspan> (the default). Nothing to configure on the C5.</text>
+  <text x="20" y="216" fill="#333">The S3's USB-C is then a USB host: its configuration console moves to TCP port 2218 (or hold BOOT 3 s to go back to LINK UART).</text>
+
+  <line x1="20" y1="240" x2="900" y2="240" stroke="#ccc"/>
+
+  <!-- ===== Option B: LINK UART ===== -->
+  <text x="20" y="272" font-size="17" font-weight="bold" fill="#111">Option B: LINK UART (C5 firmware with c5-uart-link.patch; C5 USB stays free)</text>
+
+  <rect x="20" y="310" width="130" height="64" rx="6" fill="#eef2f7" stroke="#556"/>
+  <text x="85" y="337" text-anchor="middle" fill="#111" font-weight="bold">PoE switch</text>
+  <text x="85" y="355" text-anchor="middle" fill="#333">802.3af</text>
+  <line x1="150" y1="342" x2="210" y2="342" stroke="#2a6" stroke-width="5"/>
+
+  <!-- S3 board with header H1 -->
+  <rect x="210" y="295" width="270" height="300" rx="8" fill="#f4f0e8" stroke="#665"/>
+  <rect x="202" y="328" width="16" height="28" fill="#888"/>
+  <text x="250" y="322" font-weight="bold" fill="#111">ESP32-S3-ETH</text>
+  <text x="250" y="340" fill="#333" font-size="12">bridge firmware,</text>
+  <text x="250" y="356" fill="#333" font-size="12">LINK UART 17 16 921600</text>
+  <text x="330" y="392" fill="#555" font-size="12">header H1 (pin 1 at the</text>
+  <text x="330" y="408" fill="#555" font-size="12">VBUS / 5 V end)</text>
+
+  <!-- H1 pins 1..10 -->
+  <g font-family="Consolas, monospace" font-size="12">
+    <rect x="458" y="420" width="22" height="168" fill="#222"/>
+    <g fill="#d4a017">
+      <circle cx="469" cy="428" r="5"/><circle cx="469" cy="445" r="5"/><circle cx="469" cy="462" r="5"/>
+      <circle cx="469" cy="479" r="5"/><circle cx="469" cy="496" r="5"/><circle cx="469" cy="513" r="5"/>
+      <circle cx="469" cy="530" r="5"/><circle cx="469" cy="547" r="5"/><circle cx="469" cy="564" r="5"/>
+      <circle cx="469" cy="581" r="5"/>
+    </g>
+    <text x="450" y="432" text-anchor="end" fill="#c00" font-weight="bold">1 VBUS 5V</text>
+    <text x="450" y="449" text-anchor="end" fill="#666">2 VSYS</text>
+    <text x="450" y="466" text-anchor="end" fill="#000" font-weight="bold">3 GND</text>
+    <text x="450" y="483" text-anchor="end" fill="#666">4 3V3_EN</text>
+    <text x="450" y="500" text-anchor="end" fill="#666">5 3V3</text>
+    <text x="450" y="517" text-anchor="end" fill="#666">6 GPIO21</text>
+    <text x="450" y="534" text-anchor="end" fill="#1a5fd0" font-weight="bold">7 GPIO17 TX</text>
+    <text x="450" y="551" text-anchor="end" fill="#666">8 GND</text>
+    <text x="450" y="568" text-anchor="end" fill="#178a3a" font-weight="bold">9 GPIO16 RX</text>
+    <text x="450" y="585" text-anchor="end" fill="#666">10 GPIO18</text>
+  </g>
+
+  <!-- XIAO C5 -->
+  <rect x="690" y="400" width="210" height="190" rx="8" fill="#e9f3ec" stroke="#465"/>
+  <text x="795" y="424" text-anchor="middle" font-weight="bold" fill="#111">XIAO ESP32-C5</text>
+  <text x="795" y="442" text-anchor="middle" fill="#333" font-size="12">LINK UART 11 12 921600</text>
+  <text x="795" y="458" text-anchor="middle" fill="#333" font-size="12">LINK SAVE</text>
+  <g font-family="Consolas, monospace" font-size="12">
+    <g fill="#d4a017">
+      <circle cx="700" cy="479" r="5"/><circle cx="700" cy="513" r="5"/>
+      <circle cx="700" cy="547" r="5"/><circle cx="700" cy="575" r="5"/>
+    </g>
+    <text x="712" y="483" fill="#c00" font-weight="bold">5V</text>
+    <text x="712" y="517" fill="#000" font-weight="bold">GND</text>
+    <text x="712" y="551" fill="#1a5fd0" font-weight="bold">D7 GPIO12 RX</text>
+    <text x="712" y="579" fill="#178a3a" font-weight="bold">D6 GPIO11 TX</text>
+  </g>
+
+  <!-- wires -->
+  <polyline points="474,428 560,428 560,479 695,479" fill="none" stroke="#c00" stroke-width="3"/>
+  <polyline points="474,462 580,462 580,513 695,513" fill="none" stroke="#000" stroke-width="3"/>
+  <polyline points="474,530 600,530 600,547 695,547" fill="none" stroke="#1a5fd0" stroke-width="3" marker-end="url(#arr)"/>
+  <polyline points="695,575 620,575 620,564 474,564" fill="none" stroke="#178a3a" stroke-width="3" marker-end="url(#arr)"/>
+
+  <text x="480" y="612" fill="#333" font-size="11.5">TX → RX both ways, common GND. 3.3 V logic on both boards: no level shifter.</text>
+  <text x="480" y="628" fill="#333" font-size="11.5">The C5 runs from the S3's 5 V (PoE). Keep its antenna away from the S3 board.</text>
+</svg>

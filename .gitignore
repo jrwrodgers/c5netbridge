@@ -1,0 +1,8 @@
+# Bridge firmware build output and generated config
+bridge/.pio/
+bridge/sdkconfig.*
+!bridge/sdkconfig.defaults
+bridge/managed_components/
+__pycache__/
+!bridge/sdkconfig.defaults.*
+backup/

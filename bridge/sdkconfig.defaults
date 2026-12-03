@@ -1,0 +1,27 @@
+# Widscan58 bridge. GPL-3.0-or-later.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_FREERTOS_HZ=1000
+# No radio (see CMakeLists.txt): Wi-Fi and Bluetooth are never started.
+# CONFIG_BT_ENABLED is not set
+# Our configuration console owns USB Serial/JTAG (in LINK UART mode; in LINK
+# USB mode the USB port is a host for the C5). Logs and panics go to UART0
+# (header pins H1-20 TX / H1-19 RX, 115200).
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+CONFIG_LOG_DEFAULT_LEVEL_WARN=y
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
+# W5500 Ethernet over SPI.
+CONFIG_ETH_ENABLED=y
+CONFIG_ETH_USE_SPI_ETHERNET=y
+CONFIG_ETH_SPI_ETHERNET_W5500=y
+# lwIP: a few clients and listeners; short keepalive is set per socket.
+CONFIG_LWIP_MAX_SOCKETS=12
+CONFIG_LWIP_TCP_KEEPALIVE=y
+# Rebooting on a hang is better than a dead gate.
+CONFIG_ESP_TASK_WDT_PANIC=y
+CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT=y
+# mDNS: no console commands (no console component in this build).
+# CONFIG_MDNS_ENABLE_CONSOLE_CLI is not set

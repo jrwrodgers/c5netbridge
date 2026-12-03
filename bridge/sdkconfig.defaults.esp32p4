@@ -1,0 +1,7 @@
+# Waveshare ESP32-P4-ETH, on top of sdkconfig.defaults.
+# For rev v3.x silicon (ours is v3.2). Boards with v1.x need another build:
+# board = esp32-p4, CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y and
+# CONFIG_ESP32P4_REV_MIN_100=y.
+# The chip's own Ethernet MAC instead of the W5500.
+CONFIG_ETH_USE_ESP32_EMAC=y
+# CONFIG_ETH_USE_SPI_ETHERNET is not set

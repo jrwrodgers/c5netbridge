@@ -1,0 +1,601 @@
+diff --git a/firmware/src/CMakeLists.txt b/firmware/src/CMakeLists.txt
+index ea425f7..a1a84af 100644
+--- a/firmware/src/CMakeLists.txt
++++ b/firmware/src/CMakeLists.txt
+@@ -33,7 +33,7 @@ endif()
+ idf_component_register(SRCS ${sources}
+     INCLUDE_DIRS ${includes}
+     LDFRAGMENTS ${ldfragments}
+-    REQUIRES esp_app_format esp_driver_gpio esp_driver_usb_serial_jtag esp_wifi esp_phy esp_timer esp_hw_support
++    REQUIRES esp_app_format esp_driver_gpio esp_driver_uart esp_driver_usb_serial_jtag esp_wifi esp_phy esp_timer esp_hw_support
+              nvs_flash esp_rom espressif__esp-dsp)
+ 
+ # For INFO only, so a new commit recompiles just commands.c (FW_COMMIT_DATE is
+diff --git a/firmware/src/main.c b/firmware/src/main.c
+index 2150a99..8750f76 100644
+--- a/firmware/src/main.c
++++ b/firmware/src/main.c
+@@ -1,6 +1,5 @@
+ /* Widscan58: ESP32 FPV channel scanner using the esp-sdr raw I/Q path.
+  * GPL-3.0-or-later. Boot sequence follows esp-sdr's receivers. */
+-#include "driver/usb_serial_jtag.h"
+ #include "esp_event.h"
+ #include "esp_heap_caps.h"
+ #include "freertos/FreeRTOS.h"
+@@ -37,9 +36,14 @@ static void boot_failed(const char *what, esp_err_t err) {
+     /* Boot is silent (commands.c), so report only once a host speaks. */
+     bool host = false;
+     for (;;) {
+-        /* Nothing else reads the port; drain it so host writes don't stall. */
++        /* Nothing else reads the ports; drain them so host writes don't
++         * stall, and answer on the port that spoke last (USB or UART). */
+         uint8_t sink[64];
+-        while (usb_serial_jtag_read_bytes(sink, sizeof(sink), 0) > 0) host = true;
++        link_port_t port;
++        while (link_read(sink, sizeof(sink), 0, &port) > 0) {
++            host = true;
++            link_set_owner(port);
++        }
+         if (host)
+             link_printf("ERR boot %s %s heap=%u largest=%u\n", what, esp_err_to_name(err),
+                         (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT),
+diff --git a/firmware/src/proto/commands.c b/firmware/src/proto/commands.c
+index 7ec1025..75b5378 100644
+--- a/firmware/src/proto/commands.c
++++ b/firmware/src/proto/commands.c
+@@ -234,8 +234,9 @@ static bool rh_allowed(const char *line) {
+                                         "METRICS RSSI", "METRICS SNR", "METRICS?", "GAIN?", "GAIN HARDWARE",
+                                         "FILTER AUTO", "MODE GROUP", "MODE SINGLE", "CONFIG SAVE",
+                                         "CONFIG RESET", "RECAL", "LEVELFILTER MEDIAN", "LEVELFILTER EMA",
+-                                        "LEVELFILTER?", "PHYIDLE?", "GPIO?"};
+-    static const char *const prefix[] = {"GAIN MANUAL ", "FFT ", "FILTER ", "IQCORR ", "PHYIDLE ", "THROTTLE ", "GPIO "};
++                                        "LEVELFILTER?", "PHYIDLE?", "GPIO?", "LINK?", "LINK SAVE"};
++    static const char *const prefix[] = {"GAIN MANUAL ", "FFT ", "FILTER ", "IQCORR ", "PHYIDLE ", "THROTTLE ", "GPIO ",
++                                         "LINK UART "};
+     for (unsigned j = 0; j < sizeof(exact) / sizeof(exact[0]); j++)
+         if (!strcmp(line, exact[j])) return true;
+     for (unsigned j = 0; j < sizeof(prefix) / sizeof(prefix[0]); j++)
+@@ -254,7 +255,7 @@ static void send_status(const char *keyword) {
+               "\"recal\":\"%s\",\"metrics\":\"%s\",\"rssi_hz\":%" PRIu32 ",\"search_hz\":%" PRIu32 ",\"dc_guard\":%u,"
+               "\"ema\":%.3f,\"clear_ema\":%.3f,\"signal_db\":%.1f,\"avg_shift\":%u,\"spec_every\":%u,\"spec_bins\":%u,"
+               "\"spec_span_hz\":%" PRIu32 ",\"spec_detector\":%u,\"fft\":\"%s\",\"level_filter\":\"%s\",\"throttle_hz\":%" PRIu32 ","
+-              "\"phy_idle\":%u,\"phy_idle_min_us\":%" PRIu32 ",\"plan\":[",
++              "\"phy_idle\":%u,\"phy_idle_min_us\":%" PRIu32 ",\"link\":\"%s\",\"link_conflicts\":%" PRIu32 ",\"plan\":[",
+               keyword, proto == PROTO_RH ? "RH" : "MONITOR", c.profile->name, c.running, c.enabled, c.mode == PLAN_GROUP ? "GROUP" : "SINGLE",
+               c.capture_samples, c.nfft, c.segments, c.rate_code, c.filter, c.conjugate, c.iq_corr, c.settle_us, radio_get_tune_skip(),
+               c.gain_mode == RADIO_GAIN_MANUAL ? "MANUAL" : "HARDWARE", c.gain, radio_caps()->gain_max, (unsigned)radio_caps()->max_samples,
+@@ -262,7 +263,8 @@ static void send_status(const char *keyword) {
+               metrics_mode_name(c.metrics_mode), c.rssi_hz, c.search_hz, c.dc_guard,
+               (double)c.ema_alpha, (double)c.clear_alpha, (double)c.signal_snr_db, c.avg_shift, c.spec_every,
+               c.spec_bins, c.spec_span_hz, c.spec_detector, psd_fft_name((psd_fft_t)c.fft_type),
+-              level_filter_name(rh_get_filter()), c.max_rotation_hz, c.phy_idle, c.phy_idle_min_us);
++              level_filter_name(rh_get_filter()), c.max_rotation_hz, c.phy_idle, c.phy_idle_min_us,
++              link_port_name(link_owner()), link_conflicts());
+     for (unsigned j = 0; j < plan.nhops; j++) {
+         const plan_hop_t *h = &plan.hop[j];
+         reply_add("%s{\"lo_khz\":%" PRIu32 ",\"ch\":[", j ? "," : "", h->lo_khz);
+@@ -283,13 +285,42 @@ static void send_gpio(void) {
+     if (n > 64) n = 64;
+     for (unsigned k = 0; k < 2; k++) {
+         for (unsigned j = 0; j < n; j++)
+-            s[k][j] = !gpio_out_allowed(j) ? 'x' : "-LH"[gpio_out_get(j, k)];
++            s[k][j] = !gpio_out_allowed(j) || link_uart_uses(j) ? 'x' : "-LH"[gpio_out_get(j, k)];
+         s[k][n] = 0;
+     }
+     reply_add("GPIO {\"count\":%u,\"active\":\"%s\",\"saved\":\"%s\"}\n", n, s[0], s[1]);
+     reply_send();
+ }
+ 
++/* LINK?: which port owns the link, and the UART host port running now and
++ * saved for boot (null: off). */
++static void add_uart(const link_uart_cfg_t *u) {
++    if (u->tx < 0) reply_add("null");
++    else reply_add("{\"tx\":%d,\"rx\":%d,\"baud\":%" PRIu32 "}", u->tx, u->rx, u->baud);
++}
++
++static void send_link(void) {
++    link_uart_cfg_t cur, saved;
++    link_uart_get(&cur, false);
++    link_uart_get(&saved, true);
++    reply_add("LINK {\"owner\":\"%s\",\"uart\":", link_port_name(link_owner()));
++    add_uart(&cur);
++    reply_add(",\"saved\":");
++    add_uart(&saved);
++    reply_add(",\"conflicts\":%" PRIu32 ",\"probes\":%" PRIu32 ",\"drops\":%" PRIu32 "}\n", link_conflicts(),
++              link_probes(), link_drops());
++    reply_send();
++}
++
++/* LINK UART <tx> <rx> [baud] | LINK UART OFF: the reply goes out first, on
++ * the port that asked (it may be the UART being changed), then the change. */
++static void set_link_uart(const link_uart_cfg_t *u) {
++    link_text("OK\n");
++    vTaskDelay(pdMS_TO_TICKS(50));
++    esp_err_t e = link_uart_set(u);
++    if (e != ESP_OK) link_printf("ERR link %s\n", esp_err_to_name(e));
++}
++
+ static bool parse_u32(const char *s, uint32_t *v) {
+     char *end;
+     unsigned long x = strtoul(s, &end, 0);
+@@ -561,6 +592,24 @@ static void handle(char *line) {
+         c.spur_guard_hz = a;
+         scanner_set_config(&c);
+         link_text("OK\n");
++    } else if (!strcmp(line, "LINK?")) {
++        send_link();
++    } else if (!strcmp(line, "LINK SAVE")) {
++        esp_err_t e = link_uart_save();
++        if (e != ESP_OK) { link_printf("ERR save %s\n", esp_err_to_name(e)); return; }
++        link_text("OK\n");
++    } else if (!strcmp(line, "LINK UART OFF")) {
++        set_link_uart(&(link_uart_cfg_t){.tx = -1, .rx = -1});
++    } else if (sscanf(line, "LINK UART %" SCNu32 " %" SCNu32 " %c", &a, &b, &extra) == 2 ||
++               sscanf(line, "LINK UART %" SCNu32 " %" SCNu32 " %" SCNu32 " %c", &a, &b, &d, &extra) == 3) {
++        /* LINK UART <tx> <rx> [baud]: at once; LINK SAVE keeps it for boot. */
++        if (sscanf(line, "LINK UART %" SCNu32 " %" SCNu32 " %" SCNu32, &a, &b, &d) < 3) d = LINK_UART_BAUD_DEFAULT;
++        bool pins = a < gpio_out_count() && b < gpio_out_count() && a != b && gpio_out_allowed(a) &&
++                    gpio_out_allowed(b) && gpio_out_get(a, false) == GPIO_OUT_NONE &&
++                    gpio_out_get(b, false) == GPIO_OUT_NONE;
++        if (!pins) { link_text("ERR link_pin\n"); return; }
++        if (d < LINK_UART_BAUD_MIN || d > LINK_UART_BAUD_MAX) { link_text("ERR link_baud\n"); return; }
++        set_link_uart(&(link_uart_cfg_t){.tx = (int8_t)a, .rx = (int8_t)b, .baud = d});
+     } else if (!strcmp(line, "GPIO?")) {
+         send_gpio();
+     } else if (!strcmp(line, "GPIO SAVE")) {
+@@ -571,7 +620,7 @@ static void handle(char *line) {
+         /* GPIO <n> NONE|LOW|HIGH: at once; GPIO SAVE keeps it for boot. */
+         gpio_out_t s = !strcmp(arg, "LOW") ? GPIO_OUT_LOW : !strcmp(arg, "HIGH") ? GPIO_OUT_HIGH : GPIO_OUT_NONE;
+         if (s == GPIO_OUT_NONE && strcmp(arg, "NONE")) { link_text("ERR gpio_state\n"); return; }
+-        if (!gpio_out_allowed(a)) { link_text("ERR gpio_pin\n"); return; }
++        if (!gpio_out_allowed(a) || link_uart_uses(a)) { link_text("ERR gpio_pin\n"); return; }
+         gpio_out_set(a, s);
+         link_text("OK\n");
+     } else if (!strcmp(line, "BOOTLOADER")) {
+@@ -610,6 +659,9 @@ static void line_byte(uint8_t b) {
+ #define PROBE_IDLE_US 100000 /* RotorHazard waits 2 s and flushes before its probe */
+ #define PROBE_QUIET_MS 5     /* and then waits for the reply */
+ #define TEXT_TIMEOUT_US 200000
++/* Input on the port that doesn't own the link takes it over only after the
++ * owner has been quiet this long; until then it is dropped and counted. */
++#define OWNER_HOLD_US 200000
+ 
+ static void commands_task(void *arg) {
+     (void)arg;
+@@ -618,7 +670,8 @@ static void commands_task(void *arg) {
+     bool probe = false; /* monitor mode: a lone RotorHazard probe, waiting to see nothing follows */
+     bool text = false;  /* RotorHazard mode: one of our command lines in progress */
+     for (;;) {
+-        int n = link_read(buf, sizeof(buf), probe ? PROBE_QUIET_MS : 20);
++        link_port_t port;
++        int n = link_read(buf, sizeof(buf), probe ? PROBE_QUIET_MS : 20, &port);
+         int64_t now = esp_timer_get_time();
+         if (n <= 0) {
+             if (probe) {
+@@ -634,6 +687,27 @@ static void commands_task(void *arg) {
+             }
+             continue;
+         }
++        bool owner = port == link_owner();
++        /* A network bridge's presence probe: answered on its port, and it
++         * changes nothing else. On the owner's port only between commands,
++         * where 0xFF can't be a write's payload or part of a line. */
++        if (n == 1 && buf[0] == LINK_PROBE &&
++            (!owner || (!probe && !text && !used && (proto == PROTO_MONITOR || rh_idle())))) {
++            link_count_probe();
++            link_direct(port, LINK_PROBE_REPLY, LINK_PROBE_REPLY_LEN);
++            continue;
++        }
++        if (!owner) {
++            if (now - last_rx < OWNER_HOLD_US) {
++                link_count_conflict();
++                continue;
++            }
++            link_set_owner(port); /* a new host: nothing half-done carries over */
++            link_flush();
++            probe = text = overflow = false;
++            used = 0;
++            rh_rx_reset();
++        }
+         for (int i = 0; i < n; i++) {
+             uint8_t b = buf[i];
+             if (proto == PROTO_MONITOR) {
+diff --git a/firmware/src/proto/link.c b/firmware/src/proto/link.c
+index 53bc4fc..a50fc81 100644
+--- a/firmware/src/proto/link.c
++++ b/firmware/src/proto/link.c
+@@ -1,14 +1,21 @@
+ /* GPL-3.0-or-later. */
+ #include <stdarg.h>
+ #include <stdio.h>
++#include <stdlib.h>
+ #include <string.h>
++#include "driver/gpio.h"
++#include "driver/uart.h"
+ #include "driver/usb_serial_jtag.h"
+ #include "esp_attr.h"
+ #include "esp_rom_crc.h"
+ #include "freertos/FreeRTOS.h"
++#include "freertos/queue.h"
+ #include "freertos/ringbuf.h"
++#include "freertos/semphr.h"
+ #include "freertos/task.h"
++#include "nvs.h"
+ #include "frames.h"
++#include "gpio_out.h"
+ #include "link.h"
+ 
+ #if RX_TARGET_C5
+@@ -25,31 +32,224 @@ static RingbufHandle_t queue;
+ static volatile uint32_t drops;
+ static volatile bool streaming; /* frames allowed (link_set_streaming); off at boot */
+ 
++/* Input from both ports goes through one queue of small items, so the
++ * command task blocks on one thing and sees each byte as soon as a reader
++ * has it (no polling of two ports with timeouts). */
++#define IN_ITEM_DATA 30
++typedef struct {
++    uint8_t port, len;
++    uint8_t d[IN_ITEM_DATA];
++} in_item_t;
++#define IN_ITEMS 24
++
++#define LINK_UART_NUM UART_NUM_1
++#define LINK_UART_RX_BYTES 1024
++#define NVS_NAMESPACE "widscan58"
++#define NVS_KEY_LINK "link"
++#define LINK_SAVED_VERSION 1
++typedef struct {
++    uint8_t version;
++    int8_t tx, rx;
++    uint8_t pad;
++    uint32_t baud;
++} link_saved_t;
++
++/* Everything the UART link added lives on the heap: the C5's static RAM
++ * below the RF dump bank is nearly full (CLAUDE.md). */
++typedef struct {
++    QueueHandle_t inbox;
++    SemaphoreHandle_t uart_lock; /* the UART driver: writers vs link_uart_set */
++    SemaphoreHandle_t uart_done; /* the UART reader has stopped */
++    volatile link_port_t owner;
++    volatile uint32_t conflicts, probes;
++    link_uart_cfg_t uart, saved;
++    volatile bool uart_on, uart_stop;
++} link_state_t;
++static link_state_t *L;
++
+ static void link_task(void *arg) {
+     (void)arg;
+     for (;;) {
+         size_t size;
+         uint8_t *item = xRingbufferReceive(queue, &size, portMAX_DELAY);
+         if (!item) continue;
+-        /* With no host attached the USB FIFO never drains; drop quickly. */
+         size_t done = 0;
+-        while (done < size) {
+-            /* The driver cannot accept a write larger than its TX buffer. */
+-            size_t chunk = size - done > 4096 ? 4096 : size - done;
+-            int n = usb_serial_jtag_write_bytes(item + done, chunk, pdMS_TO_TICKS(50));
+-            if (n <= 0) break;
+-            done += (size_t)n;
++        if (L->owner == LINK_PORT_UART) {
++            /* Blocks until the bytes are in the UART's FIFO: it drains at the
++             * line rate whether or not anything listens. */
++            xSemaphoreTake(L->uart_lock, portMAX_DELAY);
++            if (L->uart_on) {
++                int n = uart_write_bytes(LINK_UART_NUM, item, size);
++                if (n > 0) done = (size_t)n;
++            }
++            xSemaphoreGive(L->uart_lock);
++        } else {
++            /* With no host attached the USB FIFO never drains; drop quickly. */
++            while (done < size) {
++                /* The driver cannot accept a write larger than its TX buffer. */
++                size_t chunk = size - done > 4096 ? 4096 : size - done;
++                int n = usb_serial_jtag_write_bytes(item + done, chunk, pdMS_TO_TICKS(50));
++                if (n <= 0) break;
++                done += (size_t)n;
++            }
+         }
+         if (done < size) drops++;
+         vRingbufferReturnItem(queue, item);
+     }
+ }
+ 
++static void usb_reader(void *arg) {
++    (void)arg;
++    in_item_t it = {.port = LINK_PORT_USB};
++    for (;;) {
++        int n = usb_serial_jtag_read_bytes(it.d, sizeof(it.d), portMAX_DELAY);
++        if (n <= 0) continue;
++        it.len = (uint8_t)n;
++        xQueueSend(L->inbox, &it, portMAX_DELAY);
++    }
++}
++
++/* The first byte as soon as the driver has it (the RX timeout below is two
++ * byte times), then whatever else is buffered. */
++static void uart_reader(void *arg) {
++    (void)arg;
++    in_item_t it = {.port = LINK_PORT_UART};
++    while (!L->uart_stop) {
++        int n = uart_read_bytes(LINK_UART_NUM, it.d, 1, pdMS_TO_TICKS(100));
++        if (n <= 0) continue;
++        size_t more = 0;
++        uart_get_buffered_data_len(LINK_UART_NUM, &more);
++        if (more > sizeof(it.d) - 1) more = sizeof(it.d) - 1;
++        if (more) {
++            int m = uart_read_bytes(LINK_UART_NUM, it.d + 1, more, 0);
++            if (m > 0) n += m;
++        }
++        it.len = (uint8_t)n;
++        while (!L->uart_stop && xQueueSend(L->inbox, &it, pdMS_TO_TICKS(100)) != pdTRUE) {
++        }
++    }
++    xSemaphoreGive(L->uart_done);
++    vTaskDelete(NULL);
++}
++
++static bool pin_ok(int n) { return n >= 0 && gpio_out_allowed((unsigned)n) && gpio_out_get((unsigned)n, false) == GPIO_OUT_NONE; }
++
++static bool cfg_ok(const link_uart_cfg_t *c) {
++    return pin_ok(c->tx) && pin_ok(c->rx) && c->tx != c->rx && c->baud >= LINK_UART_BAUD_MIN &&
++           c->baud <= LINK_UART_BAUD_MAX;
++}
++
++static void uart_stop(void) {
++    if (!L->uart_on) return;
++    L->uart_stop = true;
++    xSemaphoreTake(L->uart_done, portMAX_DELAY);
++    xSemaphoreTake(L->uart_lock, portMAX_DELAY);
++    uart_driver_delete(LINK_UART_NUM);
++    gpio_reset_pin((gpio_num_t)L->uart.tx);
++    gpio_reset_pin((gpio_num_t)L->uart.rx);
++    L->uart_on = false;
++    L->uart.tx = L->uart.rx = -1;
++    xSemaphoreGive(L->uart_lock);
++    if (L->owner == LINK_PORT_UART) L->owner = LINK_PORT_USB;
++}
++
++static esp_err_t uart_start(const link_uart_cfg_t *c) {
++    uart_config_t uc = {
++        .baud_rate = (int)c->baud,
++        .data_bits = UART_DATA_8_BITS,
++        .parity = UART_PARITY_DISABLE,
++        .stop_bits = UART_STOP_BITS_1,
++        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
++        .source_clk = UART_SCLK_DEFAULT,
++    };
++    /* No TX buffer: writes block until the bytes are in the FIFO, from the
++     * link task, which has nothing else to do. */
++    esp_err_t e = uart_driver_install(LINK_UART_NUM, LINK_UART_RX_BYTES, 0, 0, NULL, 0);
++    if (e != ESP_OK) return e;
++    e = uart_param_config(LINK_UART_NUM, &uc);
++    if (e == ESP_OK) e = uart_set_pin(LINK_UART_NUM, c->tx, c->rx, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
++    /* An unconnected RX must read idle, not noise that would take the link. */
++    if (e == ESP_OK) e = gpio_set_pull_mode((gpio_num_t)c->rx, GPIO_PULLUP_ONLY);
++    /* Hand bytes to the reader two byte times after the line goes quiet, or
++     * every 16 bytes: a one-byte RotorHazard command is seen within ~20 us
++     * at 921600 baud. */
++    if (e == ESP_OK) e = uart_set_rx_full_threshold(LINK_UART_NUM, 16);
++    if (e == ESP_OK) e = uart_set_rx_timeout(LINK_UART_NUM, 2);
++    if (e != ESP_OK) {
++        uart_driver_delete(LINK_UART_NUM);
++        return e;
++    }
++    L->uart = *c;
++    L->uart_stop = false;
++    L->uart_on = true;
++    if (xTaskCreatePinnedToCore(uart_reader, "luart", 2560, NULL, 6, NULL, portNUM_PROCESSORS - 1) != pdPASS) {
++        L->uart_on = false;
++        L->uart.tx = L->uart.rx = -1;
++        uart_driver_delete(LINK_UART_NUM);
++        return ESP_ERR_NO_MEM;
++    }
++    return ESP_OK;
++}
++
++esp_err_t link_uart_set(const link_uart_cfg_t *c) {
++    if (c->tx >= 0 && !cfg_ok(c)) return ESP_ERR_INVALID_ARG;
++    uart_stop();
++    return c->tx < 0 ? ESP_OK : uart_start(c);
++}
++
++void link_uart_get(link_uart_cfg_t *c, bool saved) { *c = saved ? L->saved : L->uart; }
++
++bool link_uart_uses(unsigned n) {
++    return L && L->uart_on && ((int)n == L->uart.tx || (int)n == L->uart.rx);
++}
++
++esp_err_t link_uart_save(void) {
++    nvs_handle_t h;
++    esp_err_t e = nvs_open(NVS_NAMESPACE, NVS_READWRITE, &h);
++    if (e != ESP_OK) return e;
++    if (L->uart.tx < 0) {
++        e = nvs_erase_key(h, NVS_KEY_LINK);
++        if (e == ESP_ERR_NVS_NOT_FOUND) e = ESP_OK;
++    } else {
++        link_saved_t s = {.version = LINK_SAVED_VERSION, .tx = L->uart.tx, .rx = L->uart.rx, .baud = L->uart.baud};
++        e = nvs_set_blob(h, NVS_KEY_LINK, &s, sizeof(s));
++    }
++    if (e == ESP_OK) e = nvs_commit(h);
++    nvs_close(h);
++    if (e == ESP_OK) L->saved = L->uart;
++    return e;
++}
++
++static void uart_load(void) {
++    nvs_handle_t h;
++    if (nvs_open(NVS_NAMESPACE, NVS_READONLY, &h) != ESP_OK) return;
++    link_saved_t s;
++    size_t len = sizeof(s);
++    if (nvs_get_blob(h, NVS_KEY_LINK, &s, &len) == ESP_OK && len == sizeof(s) && s.version == LINK_SAVED_VERSION) {
++        link_uart_cfg_t c = {.tx = s.tx, .rx = s.rx, .baud = s.baud};
++        if (cfg_ok(&c)) {
++            L->saved = c;
++            uart_start(&c);
++        }
++    }
++    nvs_close(h);
++}
++
+ void link_init(void) {
++    L = calloc(1, sizeof(*L));
++    assert(L);
++    L->owner = LINK_PORT_USB;
++    L->uart.tx = L->uart.rx = L->saved.tx = L->saved.rx = -1;
++    L->inbox = xQueueCreate(IN_ITEMS, sizeof(in_item_t));
++    L->uart_lock = xSemaphoreCreateMutex();
++    L->uart_done = xSemaphoreCreateBinary();
++    assert(L->inbox && L->uart_lock && L->uart_done);
+     usb_serial_jtag_driver_config_t cfg = {.tx_buffer_size = LINK_USB_TX_BYTES, .rx_buffer_size = 1024};
+     ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&cfg));
+     queue = xRingbufferCreate(LINK_QUEUE_BYTES, RINGBUF_TYPE_NOSPLIT);
+     xTaskCreatePinnedToCore(link_task, "link", 4096, NULL, 5, NULL, portNUM_PROCESSORS - 1);
++    xTaskCreatePinnedToCore(usb_reader, "lusb", 2048, NULL, 6, NULL, portNUM_PROCESSORS - 1);
++    uart_load();
+ }
+ 
+ size_t link_capacity(void) { return xRingbufferGetMaxItemSize(queue); }
+@@ -121,6 +321,38 @@ bool link_printf(const char *fmt, ...) {
+     return link_text(buffer);
+ }
+ 
+-int link_read(uint8_t *buf, size_t capacity, uint32_t timeout_ms) {
+-    return usb_serial_jtag_read_bytes(buf, capacity, timeout_ms == UINT32_MAX ? portMAX_DELAY : pdMS_TO_TICKS(timeout_ms));
++int link_read(uint8_t *buf, size_t capacity, uint32_t timeout_ms, link_port_t *port) {
++    in_item_t it;
++    if (xQueueReceive(L->inbox, &it, timeout_ms == UINT32_MAX ? portMAX_DELAY : pdMS_TO_TICKS(timeout_ms)) != pdTRUE)
++        return 0;
++    size_t n = it.len < capacity ? it.len : capacity;
++    memcpy(buf, it.d, n);
++    *port = (link_port_t)it.port;
++    /* Join what else has already arrived from the same port, as one read of
++     * the port would have returned it. */
++    while (n + IN_ITEM_DATA <= capacity && xQueuePeek(L->inbox, &it, 0) == pdTRUE && it.port == *port &&
++           xQueueReceive(L->inbox, &it, 0) == pdTRUE) {
++        memcpy(buf + n, it.d, it.len);
++        n += it.len;
++    }
++    return (int)n;
++}
++
++link_port_t link_owner(void) { return L->owner; }
++void link_set_owner(link_port_t p) { L->owner = p; }
++const char *link_port_name(link_port_t p) { return p == LINK_PORT_UART ? "UART" : "USB"; }
++
++void link_direct(link_port_t p, const void *data, size_t n) {
++    if (p == LINK_PORT_UART) {
++        xSemaphoreTake(L->uart_lock, portMAX_DELAY);
++        if (L->uart_on) uart_write_bytes(LINK_UART_NUM, data, n);
++        xSemaphoreGive(L->uart_lock);
++    } else {
++        usb_serial_jtag_write_bytes(data, n, pdMS_TO_TICKS(10));
++    }
+ }
++
++void link_count_conflict(void) { L->conflicts++; }
++uint32_t link_conflicts(void) { return L->conflicts; }
++void link_count_probe(void) { L->probes++; }
++uint32_t link_probes(void) { return L->probes; }
+diff --git a/firmware/src/proto/link.h b/firmware/src/proto/link.h
+index 8e5d944..bbdd4b3 100644
+--- a/firmware/src/proto/link.h
++++ b/firmware/src/proto/link.h
+@@ -1,9 +1,25 @@
+-/* Non-blocking output queue to USB Serial/JTAG. GPL-3.0-or-later. */
++/* Host link: a non-blocking output queue, and input from USB Serial/JTAG and
++ * (when configured) a UART. GPL-3.0-or-later.
++ *
++ * Output goes to one port, the owner: the port that last delivered input
++ * (commands.c decides when another port may take over). Frames, text and
++ * RotorHazard replies all follow it. */
+ #pragma once
+ #include <stdbool.h>
+ #include <stddef.h>
+ #include <stdint.h>
++#include "esp_err.h"
+ 
++typedef enum { LINK_PORT_USB = 0, LINK_PORT_UART = 1 } link_port_t;
++
++/* A presence probe from a network bridge (bridge/): one byte no host sends
++ * alone, answered at once on the port it came from with LINK_PROBE_REPLY.
++ * It never changes the owner or reaches a protocol parser (commands.c). */
++#define LINK_PROBE 0xFF
++#define LINK_PROBE_REPLY "\xffW58"
++#define LINK_PROBE_REPLY_LEN 4
++
++/* After nvs_flash_init (and gpio_out_init): also starts the saved UART. */
+ void link_init(void);
+ /* Queue a complete frame; returns false (and counts a drop) if it doesn't fit.
+  * min_free: refuse unless this much queue space would remain (for low
+@@ -19,12 +35,41 @@ bool link_raw(const void *data, size_t n);
+  * always are. */
+ void link_set_streaming(bool on);
+ bool link_streaming(void);
+-/* Drop everything queued and not yet handed to USB. */
++/* Drop everything queued and not yet handed to the port. */
+ void link_flush(void);
+ bool link_printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+ uint32_t link_drops(void);
+ unsigned link_fill_permille(void);
+ size_t link_capacity(void);
+-/* Read up to capacity bytes, waiting up to timeout_ms for the first
+- * (UINT32_MAX: forever). Returns the count. */
+-int link_read(uint8_t *buf, size_t capacity, uint32_t timeout_ms);
++/* Read up to capacity bytes from either port, waiting up to timeout_ms for
++ * the first (UINT32_MAX: forever). Returns the count; *port says which port
++ * they came from (one port per call). */
++int link_read(uint8_t *buf, size_t capacity, uint32_t timeout_ms, link_port_t *port);
++
++/* The port output goes to (USB at boot). */
++link_port_t link_owner(void);
++void link_set_owner(link_port_t p);
++const char *link_port_name(link_port_t p);
++/* Write straight to a port, past the queue (the probe reply). */
++void link_direct(link_port_t p, const void *data, size_t n);
++/* Input dropped because the other port owned the link (commands.c). */
++void link_count_conflict(void);
++uint32_t link_conflicts(void);
++uint32_t link_probes(void);
++void link_count_probe(void);
++
++/* The UART host port (UART1, 8N1, no flow control). */
++typedef struct {
++    int8_t tx, rx; /* -1: off */
++    uint32_t baud;
++} link_uart_cfg_t;
++#define LINK_UART_BAUD_DEFAULT 921600
++#define LINK_UART_BAUD_MIN 115200
++#define LINK_UART_BAUD_MAX 3000000
++/* Apply now (restarting the UART); tx < 0 turns it off. */
++esp_err_t link_uart_set(const link_uart_cfg_t *c);
++/* saved: what boot applies (LINK SAVE), else what runs now. */
++void link_uart_get(link_uart_cfg_t *c, bool saved);
++esp_err_t link_uart_save(void);
++/* True if the running UART uses GPIO n. */
++bool link_uart_uses(unsigned n);
+diff --git a/firmware/src/proto/rh.c b/firmware/src/proto/rh.c
+index 8cd79ce..4d6b82f 100644
+--- a/firmware/src/proto/rh.c
++++ b/firmware/src/proto/rh.c
+@@ -301,3 +301,5 @@ void rh_rx(uint8_t b, int64_t now_us) {
+ void rh_poll(int64_t now_us) {
+     if (wneed && now_us - wstart > WRITE_TIMEOUT_US) wneed = 0;
+ }
++
++void rh_rx_reset(void) { wneed = 0; }
+diff --git a/firmware/src/proto/rh.h b/firmware/src/proto/rh.h
+index 1edb95b..f795b1b 100644
+--- a/firmware/src/proto/rh.h
++++ b/firmware/src/proto/rh.h
+@@ -27,6 +27,8 @@ bool rh_idle(void);
+ void rh_rx(uint8_t b, int64_t now_us);
+ /* Abandon a write whose payload stopped arriving. */
+ void rh_poll(int64_t now_us);
++/* Forget a write in progress (the host port changed, commands.c). */
++void rh_rx_reset(void);
+ /* Forget every seat's levels, peaks and crossing (lap_reset), e.g. when
+  * the level metric changes. */
+ void rh_reset_levels(void);
