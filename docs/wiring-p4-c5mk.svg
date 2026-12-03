@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="800" viewBox="0 0 920 800" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">
+  <rect width="920" height="800" fill="#ffffff"/>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+
+  <!-- ===== Option A: LINK USB (now) ===== -->
+  <text x="20" y="32" font-size="17" font-weight="bold" fill="#111">FPVGate C5MK behind an ESP32-P4-ETH, option A: LINK USB (works with stock C5MK ≥ 1.2.2)</text>
+
+  <rect x="20" y="60" width="150" height="56" rx="6" fill="#eef2f7" stroke="#556"/>
+  <text x="95" y="83" text-anchor="middle" fill="#111" font-weight="bold">RotorHazard server</text>
+  <text x="95" y="101" text-anchor="middle" fill="#333" font-size="11">socket-serial-ports branch</text>
+  <rect x="20" y="140" width="150" height="56" rx="6" fill="#eef2f7" stroke="#556"/>
+  <text x="95" y="164" text-anchor="middle" fill="#111" font-weight="bold">PoE switch</text>
+  <text x="95" y="182" text-anchor="middle" fill="#333">802.3af</text>
+  <line x1="95" y1="116" x2="95" y2="140" stroke="#2a6" stroke-width="4"/>
+  <text x="104" y="132" fill="#555" font-size="10.5">LAN</text>
+
+  <line x1="170" y1="168" x2="290" y2="168" stroke="#2a6" stroke-width="5"/>
+  <text x="230" y="158" text-anchor="middle" fill="#2a6">Cat5e, ≤100 m</text>
+  <text x="230" y="190" text-anchor="middle" fill="#555" font-size="11">power + data</text>
+
+  <rect x="290" y="115" width="250" height="110" rx="8" fill="#f4f0e8" stroke="#665"/>
+  <text x="415" y="140" text-anchor="middle" font-weight="bold" fill="#111">ESP32-P4-ETH + PoE module</text>
+  <text x="415" y="158" text-anchor="middle" fill="#333">bridge firmware, LINK USB</text>
+  <text x="415" y="176" text-anchor="middle" fill="#333">TCP 2217 (node) · console: USB-C</text>
+  <rect x="282" y="154" width="16" height="28" fill="#888"/>
+  <rect x="530" y="155" width="14" height="26" rx="2" fill="#222"/>
+  <text x="470" y="215" fill="#555" font-size="11">J3</text>
+
+  <line x1="544" y1="168" x2="666" y2="168" stroke="#335" stroke-width="5"/>
+  <text x="605" y="155" text-anchor="middle" fill="#335">J3 → USB-C lead</text>
+  <text x="605" y="190" text-anchor="middle" fill="#555" font-size="11">USB data + 5 V</text>
+
+  <rect x="666" y="120" width="234" height="100" rx="8" fill="#e9f3ec" stroke="#465"/>
+  <rect x="660" y="157" width="14" height="22" rx="3" fill="#555"/>
+  <text x="788" y="145" text-anchor="middle" font-weight="bold" fill="#111">XIAO ESP32-C5</text>
+  <text x="788" y="163" text-anchor="middle" fill="#333">FPVGate C5MK firmware</text>
+  <text x="788" y="181" text-anchor="middle" fill="#333" font-size="12">USB = RotorHazard node, 8 seats</text>
+  <text x="788" y="199" text-anchor="middle" fill="#333" font-size="12">(after RH's first 0x22)</text>
+
+  <path d="M170,88 C420,60 700,70 780,118" fill="none" stroke="#7a3fb0" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arr)"/>
+  <text x="470" y="72" text-anchor="middle" fill="#7a3fb0" font-family="Consolas, monospace" font-size="12">"SERIAL_PORTS": ["socket://widscan58-xxxx.local:2217"]</text>
+
+  <g font-family="Consolas, monospace" font-size="12">
+    <text x="20" y="250" fill="#333">J3:  1 VCC_5V → VBUS (red)   2 D− → D− (white)   3 D+ → D+ (green)   4 GND → GND (black)</text>
+  </g>
+  <text x="20" y="266" fill="#333">Nothing to set on the C5 or the bridge. Set up C5MK (gain, firmware) on a PC first: its dashboard and flasher need its USB.</text>
+  <text x="20" y="283" fill="#333">To reflash, move the C5's USB-C from J3 to the PC. Bridge console <tspan font-family="Consolas, monospace">C5 status</tspan> works while RotorHazard isn't connected.</text>
+
+  <text x="20" y="300" fill="#b06000">Status LED in both options: P1-29 (GPIO26) → 330–470 Ω → LED → P1-28 (GND), as drawn in option B.</text>
+  <line x1="20" y1="312" x2="900" y2="312" stroke="#ccc"/>
+
+  <!-- ===== Option B: LINK UART (planned) ===== -->
+  <text x="20" y="342" font-size="17" font-weight="bold" fill="#111">Option B: LINK UART (planned: needs a C5MK patch, not written yet)</text>
+  <text x="20" y="362" fill="#a33" font-size="12">The C5's USB-C stays free for a PC: flash new C5MK builds without unplugging anything at the gate.</text>
+
+  <rect x="20" y="395" width="130" height="64" rx="6" fill="#eef2f7" stroke="#556"/>
+  <text x="85" y="422" text-anchor="middle" fill="#111" font-weight="bold">PoE switch</text>
+  <text x="85" y="440" text-anchor="middle" fill="#333">802.3af</text>
+  <line x1="150" y1="427" x2="210" y2="427" stroke="#2a6" stroke-width="5"/>
+
+  <rect x="210" y="380" width="270" height="320" rx="8" fill="#f4f0e8" stroke="#665"/>
+  <rect x="202" y="413" width="16" height="28" fill="#888"/>
+  <text x="232" y="402" font-weight="bold" fill="#111">ESP32-P4-ETH</text>
+  <text x="232" y="418" fill="#333" font-size="12">bridge firmware,</text>
+  <text x="232" y="434" fill="#333" font-size="12">LINK UART 22 23 921600</text>
+  <text x="232" y="452" fill="#555" font-size="12">header P1 (pins 28–39)</text>
+
+  <g font-family="Consolas, monospace" font-size="12">
+    <rect x="458" y="480" width="22" height="204" fill="#222"/>
+    <g fill="#d4a017">
+      <circle cx="469" cy="488" r="5"/><circle cx="469" cy="505" r="5"/><circle cx="469" cy="522" r="5"/>
+      <circle cx="469" cy="539" r="5"/><circle cx="469" cy="556" r="5"/><circle cx="469" cy="573" r="5"/>
+      <circle cx="469" cy="590" r="5"/><circle cx="469" cy="607" r="5"/><circle cx="469" cy="624" r="5"/>
+      <circle cx="469" cy="641" r="5"/><circle cx="469" cy="658" r="5"/><circle cx="469" cy="675" r="5"/>
+    </g>
+    <text x="450" y="492" text-anchor="end" fill="#c00" font-weight="bold">39 VCC_5V</text>
+    <text x="450" y="509" text-anchor="end" fill="#666">38 GND</text>
+    <text x="450" y="526" text-anchor="end" fill="#666">37 3V3_EN</text>
+    <text x="450" y="543" text-anchor="end" fill="#666">36 3V3</text>
+    <text x="450" y="560" text-anchor="end" fill="#666">35 GPIO20</text>
+    <text x="450" y="577" text-anchor="end" fill="#666">34 GPIO21</text>
+    <text x="450" y="594" text-anchor="end" fill="#000" font-weight="bold">33 GND</text>
+    <text x="450" y="611" text-anchor="end" fill="#1a5fd0" font-weight="bold">32 GPIO22 TX</text>
+    <text x="450" y="628" text-anchor="end" fill="#178a3a" font-weight="bold">31 GPIO23 RX</text>
+    <text x="450" y="645" text-anchor="end" fill="#666">30 ESP_EN</text>
+    <text x="450" y="662" text-anchor="end" fill="#b06000" font-weight="bold">29 GPIO26 LED</text>
+    <text x="450" y="679" text-anchor="end" fill="#000" font-weight="bold">28 GND</text>
+  </g>
+
+  <rect x="690" y="440" width="210" height="170" rx="8" fill="#e9f3ec" stroke="#465"/>
+  <text x="795" y="462" text-anchor="middle" font-weight="bold" fill="#111">XIAO ESP32-C5</text>
+  <text x="795" y="480" text-anchor="middle" fill="#333" font-size="12">C5MK + UART patch (planned)</text>
+  <g font-family="Consolas, monospace" font-size="12">
+    <g fill="#d4a017">
+      <circle cx="700" cy="500" r="5"/><circle cx="700" cy="525" r="5"/>
+      <circle cx="700" cy="550" r="5"/><circle cx="700" cy="575" r="5"/>
+    </g>
+    <text x="712" y="504" fill="#c00" font-weight="bold">5V</text>
+    <text x="712" y="529" fill="#000" font-weight="bold">GND</text>
+    <text x="712" y="554" fill="#1a5fd0" font-weight="bold">D4 GPIO23 RX</text>
+    <text x="712" y="579" fill="#178a3a" font-weight="bold">D5 GPIO24 TX</text>
+  </g>
+  <rect x="894" y="585" width="14" height="22" rx="3" fill="#555"/>
+  <line x1="908" y1="596" x2="908" y2="616" stroke="#335" stroke-width="3" stroke-dasharray="5 4"/>
+  <text x="900" y="628" text-anchor="end" fill="#335" font-size="11.5">USB-C to a PC, when needed: flashing, dashboard</text>
+
+  <polyline points="474,488 560,488 560,500 695,500" fill="none" stroke="#c00" stroke-width="3"/>
+  <polyline points="474,590 580,590 580,525 695,525" fill="none" stroke="#000" stroke-width="3"/>
+  <polyline points="474,607 600,607 600,550 695,550" fill="none" stroke="#1a5fd0" stroke-width="3" marker-end="url(#arr)"/>
+  <polyline points="695,575 620,575 620,624 474,624" fill="none" stroke="#178a3a" stroke-width="3" marker-end="url(#arr)"/>
+
+
+  <!-- status LED: P1-29 -> resistor -> LED -> P1-28 -->
+  <polyline points="474,658 540,658" fill="none" stroke="#b06000" stroke-width="3"/>
+  <rect x="540" y="651" width="50" height="14" fill="#fff" stroke="#b06000" stroke-width="2"/>
+  <text x="565" y="645" text-anchor="middle" fill="#333" font-size="11">330–470 Ω</text>
+  <polyline points="590,658 640,658" fill="none" stroke="#b06000" stroke-width="3"/>
+  <path d="M640,648 L640,668 L658,658 z" fill="#f2c200" stroke="#b06000" stroke-width="2"/>
+  <line x1="658" y1="648" x2="658" y2="668" stroke="#b06000" stroke-width="3"/>
+  <text x="730" y="671" fill="#333" font-size="11">status LED (long leg on the left)</text>
+  <polyline points="658,658 720,658 720,675 474,675" fill="none" stroke="#000" stroke-width="3"/>
+  <text x="20" y="718" fill="#333" font-size="11.5">C5 pins: C5MK's existing link UART on the XIAO (D4/D5, GPIO23/24; its xiaoc5 build). The patch would let RotorHazard's first 0x22 claim this</text>
+  <text x="20" y="734" fill="#333" font-size="11.5">UART as it does USB, plus a presence reply the bridge can probe. Bridge side unchanged: GPIO22 TX, GPIO23 RX (P1-32 / P1-31).</text>
+  <text x="20" y="754" fill="#a33" font-size="11.5">Check before plugging a PC into the C5 while wired: the C5 then has 5 V from both the P4 and the PC. If the XIAO doesn't isolate its 5V pin</text>
+  <text x="20" y="770" fill="#a33" font-size="11.5">from USB VBUS, put a Schottky diode in the 5 V wire (anode at P1-39), or leave the 5 V wire off while a PC is connected.</text>
+</svg>

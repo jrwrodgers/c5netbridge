@@ -13,7 +13,8 @@ network node (`socket://host:port`), exactly as it would a USB node.
 
 ![Wiring](wiring.svg)
 
-With a Waveshare ESP32-P4-ETH as the bridge instead, see [wiring-p4.svg](wiring-p4.svg).
+With a Waveshare ESP32-P4-ETH as the bridge instead, see [wiring-p4.svg](wiring-p4.svg). With FPVGate C5MK on the C5 instead
+of Widscan58, see [FPVGateC5MK.md](FPVGateC5MK.md).
 
 ## 1. What you need
 

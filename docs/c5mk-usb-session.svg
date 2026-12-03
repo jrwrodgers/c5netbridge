@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="430" viewBox="0 0 920 430" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">
+  <rect width="920" height="430" fill="#ffffff"/>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+  <text x="20" y="32" font-size="17" font-weight="bold" fill="#111">Who owns C5MK's USB port, seen through the bridge (LINK USB)</text>
+  <text x="20" y="52" fill="#555" font-size="12">From FPVGateC5MK 1.2.5's node.cpp and docs/USB_ROTORHAZARD.md. The bridge passes bytes through unchanged and never touches DTR/RTS.</text>
+  <text x="20" y="232" fill="#555" font-size="11.5">0x22 is ignored while an FPVGate S3 holds the radio over C5MK's UART link: don't wire one up as well.</text>
+
+  <!-- states -->
+  <rect x="40" y="110" width="220" height="90" rx="10" fill="#eef2f7" stroke="#556"/>
+  <text x="150" y="137" text-anchor="middle" font-weight="bold" fill="#111">Console / scanner</text>
+  <text x="150" y="157" text-anchor="middle" fill="#333" font-size="12">after boot: silent until a byte</text>
+  <text x="150" y="173" text-anchor="middle" fill="#333" font-size="12">text commands: status, node, gain…</text>
+  <text x="150" y="189" text-anchor="middle" fill="#333" font-size="12">(dashboard, mp.py, bridge C5 …)</text>
+
+  <rect x="620" y="110" width="260" height="90" rx="10" fill="#e9f3ec" stroke="#465"/>
+  <text x="750" y="137" text-anchor="middle" font-weight="bold" fill="#111">RotorHazard node mode</text>
+  <text x="750" y="157" text-anchor="middle" fill="#333" font-size="12">binary RH protocol, API 36, 8 seats</text>
+  <text x="750" y="173" text-anchor="middle" fill="#333" font-size="12">kept however long RH is quiet</text>
+  <text x="750" y="189" text-anchor="middle" fill="#333" font-size="12">(also across RH reconnects)</text>
+
+  <path d="M260,135 L620,135" fill="none" stroke="#178a3a" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="440" y="125" text-anchor="middle" fill="#178a3a" font-weight="bold">first byte 0x22 (READ_REVISION_CODE)</text>
+  <text x="440" y="153" text-anchor="middle" fill="#555" font-size="11.5">RH discovery, or our branch's reopen check</text>
+
+  <path d="M620,180 L260,180" fill="none" stroke="#b06000" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="440" y="198" text-anchor="middle" fill="#b06000" font-weight="bold">a whole console line: "status\n", "scan on\n", "node …\n" …</text>
+  <text x="440" y="213" text-anchor="middle" fill="#555" font-size="11.5">the bridge only sends C5 … while no client is connected</text>
+
+  <path d="M120,110 C120,72 180,72 180,106" fill="none" stroke="#444" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="192" y="86" fill="#555" font-size="11.5">C5 reset / power-up</text>
+
+  <!-- timeline -->
+  <text x="20" y="262" font-size="15" font-weight="bold" fill="#111">A typical session</text>
+  <g font-size="12" fill="#333">
+    <text x="30" y="288">1. Gate powers up: the P4 enumerates the C5 on J3, opens it (no DTR/RTS), starts listening on TCP 2217. LED: solid.</text>
+    <text x="30" y="310">2. RotorHazard opens socket://…:2217 and sends 0x22: C5MK switches USB to node mode; discovery finds 8 seats. LED: fast flicker.</text>
+    <text x="30" y="332">3. Racing: RH polls each seat over TCP; C5MK times passes itself (peak plateau) and reports their age, as over USB.</text>
+    <text x="30" y="354">4. C5 reboots or the cable is pulled: the bridge drops the client and stops listening; RH marks the port lost and retries every 2–10 s.</text>
+    <text x="30" y="376">5. The C5 is back: RH's reopen check sends 0x22 again, C5MK re-enters node mode, RH restores frequencies and thresholds.</text>
+    <text x="30" y="398">6. Between sessions, the bridge console's C5 status (TCP 2218 on the S3, USB-C on the P4) hands the port back to the console;</text>
+    <text x="45" y="416">RotorHazard's next 0x22 takes it again.</text>
+  </g>
+</svg>

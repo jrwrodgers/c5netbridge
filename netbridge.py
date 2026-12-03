@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TCP <-> USB serial bridge for a Widscan58 C5 node. GPL-3.0-or-later.
+"""TCP <-> USB serial bridge for a C5 RotorHazard node (Widscan58 or FPVGate C5MK). GPL-3.0-or-later.
 
 Stands in for the ESP32-S3-ETH bridge (docs/NetworkGate.md) on a PC: the C5
 is plugged into this machine's USB, and a RotorHazard server (with the
@@ -22,6 +22,7 @@ TCP connections have Nagle's algorithm off (TCP_NODELAY).
 
     python netbridge.py                    # first Espressif USB device, port 2217 on all interfaces
     python netbridge.py -p COM7 --listen 127.0.0.1 --tcp-port 2217 --stats 10
+    python netbridge.py --firmware c5mk    # FPVGate C5MK: nothing is sent to the C5 on open
 """
 import argparse
 import os
@@ -117,7 +118,7 @@ class Bridge:
         log(f"opened {port}; waiting {self.args.settle:.1f} s for the board")
         time.sleep(self.args.settle)  # a board reset by the open boots in this time
         ser.reset_input_buffer()
-        if self.args.rh_mode:
+        if self.args.rh_mode and self.args.firmware == "widscan58":
             # the C5 boots in RotorHazard mode, but one that was not reset may be in monitor mode
             ser.write(b"PROTOCOL RH\n")
             time.sleep(0.3)
@@ -290,13 +291,16 @@ def main():
     ap.add_argument("--listen", default="0.0.0.0", help="address to listen on (127.0.0.1: this machine only)")
     ap.add_argument("--tcp-port", type=int, default=2217)
     ap.add_argument("--settle", type=float, default=2.0, help="seconds to wait after opening the port")
+    ap.add_argument("--firmware", choices=("widscan58", "c5mk"), default="widscan58",
+                    help="the C5's firmware: widscan58 gets PROTOCOL RH after the port opens; c5mk (FPVGate C5MK) "
+                         "gets nothing, as RotorHazard's first byte (0x22) switches its USB to node mode")
     ap.add_argument("--no-rh-mode", dest="rh_mode", action="store_false",
-                    help="don't send PROTOCOL RH after opening the port")
+                    help="don't send PROTOCOL RH after opening the port (widscan58)")
     ap.add_argument("--stats", type=float, default=0, metavar="SECS", help="print traffic counters every SECS")
     ap.add_argument("--trace", action="store_true", help="print every byte passed, in hex")
     ap.add_argument("-v", "--verbose", action="store_true", help="log every TCP connection")
     ap.add_argument("--tools-dir", default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                                                        "tools"), help=argparse.SUPPRESS)
+                                                        "widscan58", "tools"), help=argparse.SUPPRESS)  # (ttyfix.py)
     args = ap.parse_args()
     try:
         Bridge(args).run()
