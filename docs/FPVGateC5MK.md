@@ -33,8 +33,11 @@ anything.
   ignored. Don't wire an S3 up as well.
 - **The UART is not a RotorHazard port**: it speaks C5MK's own link protocol
   for an FPVGate S3 host (checksummed text lines such as `P,…`, `G,…`, `Q`,
-  `S,…`, and binary scan records, 921600 baud). On the XIAO it is on D4/D5
-  (GPIO23 RX, GPIO24 TX).
+  `S,…`, and binary scan records, 921600 baud). From C5MK 1.3.0 the standard
+  wiring (`c5mkaio` build, the C5MK AIO board) is UART1 on **D6/D7** (GPIO11 TX,
+  GPIO12 RX), the same pins as Widscan58's UART link; the older `xiaoc5`
+  build uses D4/D5 (GPIO23 RX, GPIO24 TX). Still no RotorHazard on the UART
+  in 1.3.0: `usbByte()` only claims USB.
 - Levels: C5MK's own filtered RSSI divided by 4, as the highest sample of the
   last ~250 ms. Its scale differs from Widscan58's, so calibrate EnterAt/ExitAt
   in RotorHazard again; don't reuse Widscan58 thresholds.
@@ -104,13 +107,26 @@ What the patch would have to do, in C5MK's `multipilot/` source:
 - While RotorHazard holds the UART, the USB console stays usable (status,
   dashboard read-only?) and USB flashing works. To decide: whether a USB
   console command may take the radio while RotorHazard holds the UART.
+- Answer RotorHazard promptly: check the UART for RotorHazard bytes between
+  pilot visits (~121 µs apart), not once per scan cycle (~0.92 ms) as C5MK
+  does for USB. RotorHazard places each read halfway through the round trip,
+  so a reply that waits for the end of a cycle shifts the pass time by up to
+  half that wait: 0–0.46 ms per pass now, at most ~0.06 ms per visit. The
+  check is cheap (C5MK only reads its UART when bytes are waiting). Through
+  the bridge over USB, C5MK 1.3.0 measured a 0.99 ms median round trip and a
+  23.8 ms 8-seat loop; measure the patched UART link the same way
+  (`rtt_check.py`, same C5).
 - A presence reply the bridge can probe without disturbing anything. The
   bridge's LINK UART probe today sends a lone 0xFF and expects `FF 57 35 38`
   (Widscan58's patch). Either the C5MK patch answers the same probe, or the
   bridge gets a per-firmware probe (`LINK UART … C5MK`). Answering the same
   probe keeps the bridge unchanged.
-- Pins: C5MK's existing link UART (XIAO D4/D5, GPIO23 RX / GPIO24 TX;
-  C5-Zero GPIO4 RX / GPIO5 TX), at 921600 baud. The bridge side stays
+- Pins: C5MK's existing link UART: from 1.3.0 the `c5mkaio` build's D6/D7
+  (GPIO11 TX, GPIO12 RX), as Widscan58; older `xiaoc5` builds D4/D5. At 921600 baud.
+- Base it on C5MK 1.3.0 or later, not 1.2.5: 1.3.0 reworked `node.cpp` (UART
+  heartbeat, OTA trial images, status LEDs, a shared 95 ms median filter). It is
+  in upstream's `work/remote-handoff-20261122` branch; the local clone's `main`
+  is still at 1.2.5. The bridge side stays
   `LINK UART 22 23 921600` on the P4 (P1-32 TX, P1-31 RX).
 - Power: with the UART link the C5 runs from the bridge's 5 V. Plugging a
   PC into the C5's USB-C at the same time gives it two 5 V sources: check
