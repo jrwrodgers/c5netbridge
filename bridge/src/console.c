@@ -7,6 +7,8 @@
  *   NAME <hostname>, PORT <tcp port>, CONSOLE <tcp port>|OFF
  *   LINK USB | LINK UART [<tx> <rx> [baud]]
  *   C5 <command>      a text command to the C5 (only while no client owns the link)
+ *   BEEP PASS|OFF, BEEP VOL <0-100>, BEEP PITCH FIXED|SEAT, BEEP TEST [seat 1-8], BEEP?
+ *                     pass beeps on the speaker: at once, kept by SAVE
  *   SAVE, REBOOT, DEFAULTS */
 #include <inttypes.h>
 #include <stdarg.h>
@@ -26,6 +28,7 @@
 #include "c5link.h"
 #include "console.h"
 #include "eth.h"
+#include "beep.h"
 #include "led.h"
 #include "server.h"
 #include "settings.h"
@@ -123,7 +126,8 @@ static void handle(const char *line, console_out_t out, void *ctx) {
     char extra;
     if (!strcmp(line, "HELP")) {
         out(ctx, "OK INFO STATUS? PENDING? NET DHCP|NET STATIC ip mask gw [dns] NAME host PORT n CONSOLE n|OFF "
-                 "LINK USB|LINK UART [tx rx [baud]] C5 cmd SAVE REBOOT DEFAULTS\n");
+                 "LINK USB|LINK UART [tx rx [baud]] C5 cmd BEEP PASS|OFF BEEP VOL n BEEP PITCH FIXED|SEAT BEEP TEST [seat] "
+                 "BEEP? SAVE REBOOT DEFAULTS\n");
     } else if (!strcmp(line, "INFO")) {
         char ip[16], mask[16], gw[16], mac[18];
         eth_ip_info(ip, mask, gw, sizeof(ip));
@@ -203,6 +207,39 @@ static void handle(const char *line, console_out_t out, void *ctx) {
         else if (!reply[0]) out(ctx, "ERR no_reply\n");
         else out(ctx, reply);
         free(reply);
+    } else if (!strcmp(line, "BEEP?")) {
+        uint32_t replies, passes;
+        server_lap_stats(&replies, &passes);
+        outf(out, ctx,
+             "BEEP {\"speaker\":\"%s\",\"mode\":\"%s\",\"vol\":%u,\"pitch\":\"%s\",\"beeps\":%" PRIu32
+             ",\"lap_replies\":%" PRIu32 ",\"passes\":%" PRIu32 "}\n",
+             beep_speaker(), S.beep == BEEP_PASS ? "PASS" : "OFF", S.beep_vol,
+             S.beep_pitch == BEEP_PITCH_SEAT ? "SEAT" : "FIXED", beep_count(), replies, passes);
+    } else if (!strcmp(line, "BEEP PASS") || !strcmp(line, "BEEP OFF")) {
+        S.beep = P.beep = line[5] == 'P' ? BEEP_PASS : BEEP_OFF;
+        out(ctx, "OK\n");
+    } else if (!strcmp(line, "BEEP PITCH FIXED") || !strcmp(line, "BEEP PITCH SEAT")) {
+        S.beep_pitch = P.beep_pitch = line[11] == 'S' ? BEEP_PITCH_SEAT : BEEP_PITCH_FIXED;
+        out(ctx, "OK\n");
+    } else if (sscanf(line, "BEEP VOL %ld %c", &x, &extra) == 1) {
+        if (x < 0 || x > 100) {
+            out(ctx, "ERR range 0-100\n");
+            return;
+        }
+        S.beep_vol = P.beep_vol = (uint8_t)x;
+        out(ctx, "OK\n");
+    } else if (!strcmp(line, "BEEP TEST") || sscanf(line, "BEEP TEST %ld %c", &x, &extra) == 1) {
+        const bool seat = strcmp(line, "BEEP TEST") != 0;
+        if (seat && (x < 1 || x > 8)) {
+            out(ctx, "ERR seat 1-8\n");
+            return;
+        }
+        if (strcmp(beep_speaker(), "ok")) {
+            outf(out, ctx, "ERR speaker %s\n", beep_speaker());
+            return;
+        }
+        beep_test(seat ? (int)x - 1 : -1);
+        out(ctx, "OK\n");
     } else if (!strcmp(line, "SAVE")) {
         esp_err_t e = settings_save();
         if (e != ESP_OK) outf(out, ctx, "ERR save %s\n", esp_err_to_name(e));

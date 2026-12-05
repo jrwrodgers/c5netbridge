@@ -1,4 +1,14 @@
 dependencies:
+  espressif/esp_codec_dev:
+    component_hash: 4779f31a3ba3f9b38aee1afe6ccb9ba8f6108dc3a6e77d39d7d714e9a215371b
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=4.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.6.2
   espressif/mdns:
     component_hash: 2fa43caa78cc170842255bc7bf71f306bc815cae12e9496bfb12372423019ac7
     dependencies:
@@ -38,8 +48,9 @@ dependencies:
       type: idf
     version: 5.5.5
 direct_dependencies:
+- espressif/esp_codec_dev
 - espressif/mdns
 - espressif/usb_host_cdc_acm
-manifest_hash: 2a05b9c7ce418412a9c5ffc575aa80f8e4c27595451467cb37cb683d0ac4a7cc
+manifest_hash: 6d119b5851b95b543d4c6c8ee6e24cc65871ccac482e6b8149cbfcc56af0fe02
 target: esp32p4
 version: 2.0.0

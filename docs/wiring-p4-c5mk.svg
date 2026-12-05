@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="800" viewBox="0 0 920 800" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">
-  <rect width="920" height="800" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="810" viewBox="0 0 920 810" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">
+  <rect width="920" height="810" fill="#ffffff"/>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
@@ -7,7 +7,7 @@
   </defs>
 
   <!-- ===== Option A: LINK USB (now) ===== -->
-  <text x="20" y="32" font-size="17" font-weight="bold" fill="#111">FPVGate C5MK behind an ESP32-P4-ETH, option A: LINK USB (works with stock C5MK ≥ 1.2.2)</text>
+  <text x="20" y="32" font-size="17" font-weight="bold" fill="#111">FPVGate C5MK behind an ESP32-P4-ETH, option A: LINK USB (stock C5MK ≥ 1.2.2; tested)</text>
 
   <rect x="20" y="60" width="150" height="56" rx="6" fill="#eef2f7" stroke="#556"/>
   <text x="95" y="83" text-anchor="middle" fill="#111" font-weight="bold">RotorHazard server</text>
@@ -40,6 +40,7 @@
   <text x="788" y="163" text-anchor="middle" fill="#333">FPVGate C5MK firmware</text>
   <text x="788" y="181" text-anchor="middle" fill="#333" font-size="12">USB = RotorHazard node, 8 seats</text>
   <text x="788" y="199" text-anchor="middle" fill="#333" font-size="12">(after RH's first 0x22)</text>
+  <text x="783" y="234" text-anchor="middle" fill="#178a3a" font-size="11">tested 2026-12-03 with C5MK 1.3.0: 1.0 ms round trip</text>
 
   <path d="M170,88 C420,60 700,70 780,118" fill="none" stroke="#7a3fb0" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arr)"/>
   <text x="470" y="72" text-anchor="middle" fill="#7a3fb0" font-family="Consolas, monospace" font-size="12">"SERIAL_PORTS": ["socket://widscan58-xxxx.local:2217"]</text>
@@ -53,8 +54,8 @@
   <text x="20" y="300" fill="#b06000">Status LED in both options: P1-29 (GPIO26) → 330–470 Ω → LED → P1-28 (GND), as drawn in option B.</text>
   <line x1="20" y1="312" x2="900" y2="312" stroke="#ccc"/>
 
-  <!-- ===== Option B: LINK UART (planned) ===== -->
-  <text x="20" y="342" font-size="17" font-weight="bold" fill="#111">Option B: LINK UART (planned: needs a C5MK patch, not written yet)</text>
+  <!-- ===== Option B: LINK UART ===== -->
+  <text x="20" y="342" font-size="17" font-weight="bold" fill="#111">Option B: LINK UART (C5MK c5mkaio_rhuart build; tested 2026-12-05: 0.52 ms round trip)</text>
   <text x="20" y="362" fill="#a33" font-size="12">The C5's USB-C stays free for a PC: flash new C5MK builds without unplugging anything at the gate.</text>
 
   <rect x="20" y="395" width="130" height="64" rx="6" fill="#eef2f7" stroke="#556"/>
@@ -93,7 +94,7 @@
 
   <rect x="690" y="440" width="210" height="170" rx="8" fill="#e9f3ec" stroke="#465"/>
   <text x="795" y="462" text-anchor="middle" font-weight="bold" fill="#111">XIAO ESP32-C5</text>
-  <text x="795" y="480" text-anchor="middle" fill="#333" font-size="12">C5MK + UART patch (planned)</text>
+  <text x="795" y="480" text-anchor="middle" fill="#333" font-size="12">C5MK 1.3.0-rhuart (c5mkaio_rhuart)</text>
   <g font-family="Consolas, monospace" font-size="12">
     <g fill="#d4a017">
       <circle cx="700" cy="500" r="5"/><circle cx="700" cy="525" r="5"/>
@@ -109,6 +110,15 @@
   <text x="900" y="628" text-anchor="end" fill="#335" font-size="11.5">USB-C to a PC, when needed: flashing, dashboard</text>
 
   <polyline points="474,488 560,488 560,500 695,500" fill="none" stroke="#c00" stroke-width="3"/>
+  <!-- Schottky diode in the 5 V wire: anode at the P4, band (cathode) toward the C5 -->
+  <rect x="624" y="491" width="32" height="18" fill="#fff"/>
+  <line x1="624" y1="500" x2="631" y2="500" stroke="#c00" stroke-width="3"/>
+  <path d="M631,492 L631,508 L647,500 z" fill="#c00"/>
+  <line x1="648" y1="492" x2="648" y2="508" stroke="#c00" stroke-width="3"/>
+  <line x1="648" y1="500" x2="656" y2="500" stroke="#c00" stroke-width="3"/>
+  <text x="640" y="478" text-anchor="middle" fill="#c00" font-size="10.5">Schottky, e.g. SS14</text>
+  <text x="640" y="490" text-anchor="middle" fill="#c00" font-size="10">band → C5 · no 1N4007</text>
+
   <polyline points="474,590 580,590 580,525 695,525" fill="none" stroke="#000" stroke-width="3"/>
   <polyline points="474,607 600,607 600,550 695,550" fill="none" stroke="#1a5fd0" stroke-width="3" marker-end="url(#arr)"/>
   <polyline points="695,575 620,575 620,624 474,624" fill="none" stroke="#178a3a" stroke-width="3" marker-end="url(#arr)"/>
@@ -123,8 +133,9 @@
   <line x1="658" y1="648" x2="658" y2="668" stroke="#b06000" stroke-width="3"/>
   <text x="730" y="671" fill="#333" font-size="11">status LED (long leg on the left)</text>
   <polyline points="658,658 720,658 720,675 474,675" fill="none" stroke="#000" stroke-width="3"/>
-  <text x="20" y="718" fill="#333" font-size="11.5">C5 pins: C5MK 1.3.0's standard link UART (c5mkaio build: UART1, D6 GPIO11 TX, D7 GPIO12 RX; older xiaoc5 builds: D4/D5). The patch would let 0x22 claim this</text>
-  <text x="20" y="734" fill="#333" font-size="11.5">UART as it does USB, plus a presence reply the bridge can probe. Bridge side unchanged: GPIO22 TX, GPIO23 RX (P1-32 / P1-31).</text>
-  <text x="20" y="754" fill="#a33" font-size="11.5">Check before plugging a PC into the C5 while wired: the C5 then has 5 V from both the P4 and the PC. If the XIAO doesn't isolate its 5V pin</text>
-  <text x="20" y="770" fill="#a33" font-size="11.5">from USB VBUS, put a Schottky diode in the 5 V wire (anode at P1-39), or leave the 5 V wire off while a PC is connected.</text>
+  <text x="20" y="718" fill="#333" font-size="11.5">C5 pins: C5MK 1.3.0's standard link UART (c5mkaio: UART1, D6 GPIO11 TX, D7 GPIO12 RX). The c5mkaio_rhuart build (fork branch rh-uart-link)</text>
+  <text x="20" y="734" fill="#333" font-size="11.5">lets RotorHazard's 0x22 claim this UART as it does USB and answers the bridge's presence probe. Bridge: LINK UART 22 23 921600, SAVE, REBOOT.</text>
+  <text x="20" y="754" fill="#a33" font-size="11.5">The Schottky diode in the 5 V wire (anode at P1-39, band toward the XIAO) keeps a PC on the C5's USB-C from feeding the P4, so the C5 can be</text>
+  <text x="20" y="770" fill="#a33" font-size="11.5">flashed while wired. About 4.4 V reaches the XIAO (P1-39 is ~4.7 V, after the P4's own diode): check the XIAO's 3V3 once.</text>
+  <text x="20" y="790" fill="#333" font-size="11.5">XIAO pins with its USB-C at the top: 5V top right, GND below it; D7 (GPIO12) bottom right, D6 (GPIO11) bottom left.</text>
 </svg>

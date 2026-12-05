@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="720" viewBox="0 0 920 720" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">
-  <rect width="920" height="720" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="740" viewBox="0 0 920 740" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">
+  <rect width="920" height="740" fill="#ffffff"/>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
@@ -7,7 +7,7 @@
   </defs>
 
   <!-- ===== Option A: LINK USB ===== -->
-  <text x="20" y="32" font-size="17" font-weight="bold" fill="#111">ESP32-P4-ETH, option A: LINK USB (bridge default; stock Widscan58 C5 firmware)</text>
+  <text x="20" y="32" font-size="17" font-weight="bold" fill="#111">ESP32-P4-ETH, option A: LINK USB (bridge default; tested with Widscan58 and C5MK)</text>
 
   <rect x="20" y="70" width="130" height="64" rx="6" fill="#eef2f7" stroke="#556"/>
   <text x="85" y="97" text-anchor="middle" fill="#111" font-weight="bold">PoE switch</text>
@@ -29,6 +29,7 @@
   <line x1="544" y1="103" x2="666" y2="103" stroke="#335" stroke-width="5"/>
   <text x="605" y="88" text-anchor="middle" fill="#335">J3 → USB-C lead</text>
   <text x="605" y="124" text-anchor="middle" fill="#555" font-size="11">data + 5 V from PoE</text>
+  <text x="781" y="166" text-anchor="middle" fill="#178a3a" font-size="11">tested 2026-12-03: 8 seats, 0.5 ms round trip</text>
 
   <rect x="666" y="60" width="230" height="90" rx="8" fill="#e9f3ec" stroke="#465"/>
   <rect x="660" y="92" width="14" height="22" rx="3" fill="#555"/>
@@ -45,7 +46,8 @@
   <line x1="20" y1="250" x2="900" y2="250" stroke="#ccc"/>
 
   <!-- ===== Option B: LINK UART ===== -->
-  <text x="20" y="282" font-size="17" font-weight="bold" fill="#111">ESP32-P4-ETH, option B: LINK UART (C5 firmware with c5-uart-link.patch; C5 USB stays free)</text>
+  <text x="20" y="282" font-size="17" font-weight="bold" fill="#111">ESP32-P4-ETH, option B: LINK UART (C5 USB stays free; tested with C5MK c5mkaio_rhuart)</text>
+  <text x="20" y="300" fill="#555" font-size="11.5">C5 firmware with a UART link: Widscan58 + c5-uart-link.patch (shown), or C5MK c5mkaio_rhuart (see wiring-p4-c5mk.svg).</text>
 
   <rect x="20" y="320" width="130" height="64" rx="6" fill="#eef2f7" stroke="#556"/>
   <text x="85" y="347" text-anchor="middle" fill="#111" font-weight="bold">PoE switch</text>
@@ -101,6 +103,15 @@
 
   <!-- UART wires -->
   <polyline points="474,417 560,417 560,450 695,450" fill="none" stroke="#c00" stroke-width="3"/>
+  <!-- Schottky diode in the 5 V wire: anode at the P4, band (cathode) toward the C5 -->
+  <rect x="624" y="441" width="32" height="18" fill="#fff"/>
+  <line x1="624" y1="450" x2="631" y2="450" stroke="#c00" stroke-width="3"/>
+  <path d="M631,442 L631,458 L647,450 z" fill="#c00"/>
+  <line x1="648" y1="442" x2="648" y2="458" stroke="#c00" stroke-width="3"/>
+  <line x1="648" y1="450" x2="656" y2="450" stroke="#c00" stroke-width="3"/>
+  <text x="640" y="428" text-anchor="middle" fill="#c00" font-size="10.5">Schottky, e.g. SS14</text>
+  <text x="640" y="440" text-anchor="middle" fill="#c00" font-size="10">band → C5 · no 1N4007</text>
+
   <polyline points="474,519 580,519 580,475 695,475" fill="none" stroke="#000" stroke-width="3"/>
   <polyline points="474,536 600,536 600,500 695,500" fill="none" stroke="#1a5fd0" stroke-width="3" marker-end="url(#arr)"/>
   <polyline points="695,530 620,530 620,553 474,553" fill="none" stroke="#178a3a" stroke-width="3" marker-end="url(#arr)"/>
@@ -115,8 +126,10 @@
   <text x="660" y="572" fill="#333" font-size="11">LED (long leg on the left)</text>
   <polyline points="658,587 720,587 720,604 474,604" fill="none" stroke="#000" stroke-width="3"/>
 
-  <text x="20" y="650" fill="#333" font-size="11.5">TX → RX both ways, common GND. 3.3 V logic on both boards: no level shifter. The C5 runs from the P4's 5 V (PoE);</text>
-  <text x="20" y="666" fill="#333" font-size="11.5">VCC_5V (P1-39, J3-1) is after a diode (~4.7 V), VCC1_5V (P1-40) before it. Keep the C5's antenna away from the P4 board.</text>
-  <text x="20" y="682" fill="#333" font-size="11.5">Status LED (either option): blip every 2 s no Ethernet link · slow blink no IP · double blink no C5 · solid ready · fast flicker bridging.</text>
-  <text x="20" y="698" fill="#333" font-size="11.5">Console in both options: USB-C (CH343P serial). No BOOT-button fallback on the P4: BOOT shares GPIO35 with the Ethernet.</text>
+  <text x="20" y="650" fill="#333" font-size="11.5">TX → RX both ways, common GND. 3.3 V logic on both boards: no level shifter. The C5 runs from the P4's 5 V (PoE)</text>
+  <text x="20" y="666" fill="#333" font-size="11.5">through a Schottky diode, so a PC on the C5's USB-C can't feed the P4: ~4.4 V at the C5 (P1-39 is already after the P4's own diode,</text>
+  <text x="20" y="682" fill="#333" font-size="11.5">~4.7 V; P1-40 is before it). Check the XIAO's 3V3 once. Keep the C5's antenna away from the P4 board.</text>
+  <text x="20" y="698" fill="#333" font-size="11.5">Status LED (either option): blip every 2 s no Ethernet link · slow blink no IP · double blink no C5 · solid ready · fast flicker bridging.</text>
+  <text x="20" y="714" fill="#333" font-size="11.5">Console in both options: USB-C (CH343P serial). No BOOT-button fallback on the P4: BOOT shares GPIO35 with the Ethernet.</text>
+  <text x="20" y="730" fill="#333" font-size="11.5">XIAO pins with its USB-C at the top: 5V top right, GND below it; D7 (GPIO12) bottom right, D6 (GPIO11) bottom left.</text>
 </svg>

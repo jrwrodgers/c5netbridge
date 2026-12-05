@@ -12,6 +12,7 @@
 #include "c5link.h"
 #include "console.h"
 #include "eth.h"
+#include "beep.h"
 #include "led.h"
 #include "server.h"
 #include "settings.h"
@@ -57,6 +58,7 @@ void app_main(void) {
     if (e != ESP_OK) ESP_LOGE(TAG, "C5 link: %s", esp_err_to_name(e));
     ESP_ERROR_CHECK(server_start());
     led_start();
+    beep_start();
 #ifdef BOOT_BUTTON
     xTaskCreate(boot_button_task, "boot", 2048, NULL, 2, NULL);
 #endif

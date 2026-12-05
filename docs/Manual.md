@@ -1,20 +1,21 @@
 # Network gate manual
 
-A Widscan58 C5 timing gate on Ethernet: the C5 sits on the track, up to 100 m
+An ESP32-C5 timing gate on Ethernet: the C5 sits on the track, up to 100 m
 from the RotorHazard laptop, on one Cat5e cable that carries power (PoE) and
-data. A Waveshare ESP32-S3-ETH board passes RotorHazard's serial node protocol
-between a TCP port and the C5, byte for byte, and RotorHazard uses it as a
-network node (`socket://host:port`), exactly as it would a USB node.
+data. A bridge board passes RotorHazard's serial node protocol between a TCP
+port and the C5, byte for byte, and RotorHazard uses it as a network node
+(`socket://host:port`), exactly as it would a USB node.
 
-> **Status (2026-11-26):** the bridge firmware and the C5 UART patch build,
-> but neither has run on hardware yet. The PC bridge (`netbridge.py`) has been
-> tested with a real C5. Please report what you find; the design is in
-> [NetworkGate.md](NetworkGate.md).
+The bridge is a **Waveshare ESP32-P4-ETH** (tested) or a Waveshare
+**ESP32-S3-ETH** (builds, not yet run on hardware). The C5 runs **Widscan58**
+or **FPVGate C5MK** ([FPVGateC5MK.md](FPVGateC5MK.md) has C5MK's details).
+Status and measurements: [the README](../README.md) and
+[NetworkGate.md](NetworkGate.md).
 
-![Wiring](wiring.svg)
+![Wiring, ESP32-P4-ETH](wiring-p4.svg)
 
-With a Waveshare ESP32-P4-ETH as the bridge instead, see [wiring-p4.svg](wiring-p4.svg). With FPVGate C5MK on the C5 instead
-of Widscan58, see [FPVGateC5MK.md](FPVGateC5MK.md).
+With C5MK: [wiring-p4-c5mk.svg](wiring-p4-c5mk.svg). With the S3-ETH:
+[wiring.svg](wiring.svg).
 
 ## 1. What you need
 
@@ -22,83 +23,86 @@ Per gate:
 
 | Part | Notes |
 |---|---|
-| Seeed XIAO ESP32-C5 with Widscan58 firmware | Antenna fitted. |
-| Waveshare ESP32-S3-ETH **with the PoE module (B)** | Sold as ESP32-S3-POE-ETH; the -M variants have headers soldered. |
-| **Option A (USB link):** a short USB-C to USB-C cable | Must carry data, not just power. |
-| **Option B (UART link):** 4 jumper wires | Plus the C5 firmware patch in `c5-uart-link/`. |
+| Seeed XIAO ESP32-C5 | Antenna fitted. Widscan58, or C5MK ≥ 1.2.2 (LINK USB) / the `c5mkaio_rhuart` build (LINK UART). |
+| Waveshare ESP32-P4-ETH with PoE | Rev v3.x chip. |
+| **LINK USB:** a lead from J3 (4-pin USB) to USB-C | Must carry data. |
+| **LINK UART:** 4 wires and a **Schottky diode** (SS14, SS34, 1N5817, 1N5819) | Not a 1N4007: see Power below. |
+| Optional: an LED and a 330–470 Ω resistor | Status LED (section 8). |
+| Optional: the small speaker that comes with the P4-ETH | Pass beeps, on the SPK plug (section 7). |
 
-Shared: one IEEE 802.3af PoE switch (not passive 24 V PoE) and Cat5e cable;
+Shared: an IEEE 802.3af PoE switch (not passive 24 V PoE) and Cat5e cable;
 the RotorHazard laptop on the same wired network, running RotorHazard with
 `socket://` support (branch `socket-serial-ports` of
 [jrwrodgers/RotorHazard](https://github.com/jrwrodgers/RotorHazard/tree/socket-serial-ports)).
 
 ### Which link?
 
-| | A: LINK USB (default) | B: LINK UART |
+| | LINK USB (default) | LINK UART |
 |---|---|---|
-| C5 firmware | Stock Widscan58 | Widscan58 + `c5-uart-link.patch` |
-| Wiring | One USB-C cable | 4 wires to the headers |
-| C5's USB port | Used by the bridge | Free (web UI, flashing) |
-| S3's USB port | USB host for the C5; configure the bridge over TCP | Configuration console |
-| Resets the C5 | Never (the bridge doesn't touch DTR/RTS) | Never |
+| C5 firmware | Stock Widscan58 or stock C5MK | Widscan58 + `c5-uart-link.patch`, or C5MK `c5mkaio_rhuart` |
+| Wiring | One USB lead, J3 → C5's USB-C | 4 wires to the P1 header |
+| C5's USB-C | Used by the bridge | Free: web UI, console, flashing at the gate |
+| Speed (C5MK, 8-seat loop) | 23.8 ms | 14.1 ms |
+| Resets the C5 | Never | Never |
 
-Start with **A**: nothing to change on the C5. Use **B** when you want the C5's
-USB free at the gate, or a permanent wired build.
+LINK USB needs nothing changed on the C5: start there. LINK UART frees the
+C5's USB and, with C5MK, halves the round trip.
 
-## 2. Wiring
+## 2. Wiring (ESP32-P4-ETH)
 
-**Option A:** USB-C cable from the S3 board's USB-C port to the XIAO's USB-C
-port. The S3 board's USB-C VBUS is the PoE 5 V rail (same net in Waveshare's
-schematic), so the C5 is powered through the cable.
+**LINK USB:** J3 (1 VCC_5V, 2 D−, 3 D+, 4 GND; the P4's USB 2.0 host port) to
+the XIAO's USB-C. The C5 is powered through it.
 
-**Option B:** header H1 on the S3 board (pin 1 is VBUS, at the end of the
-row; the pin numbers below are Waveshare's schematic numbering):
+**LINK UART:** the P1 header (Waveshare's pin numbers):
 
-| S3-ETH header H1 | Wire | XIAO ESP32-C5 |
+| P4-ETH P1 | Wire | XIAO ESP32-C5 |
 |---|---|---|
-| pin 1, VBUS (5 V from PoE) | red | 5V |
-| pin 3, GND (or 8, 13, 18) | black | GND |
-| pin 7, GPIO17 (bridge TX) | → | D7 / GPIO12 (C5 RX) |
-| pin 9, GPIO16 (bridge RX) | ← | D6 / GPIO11 (C5 TX) |
+| pin 39, VCC_5V | → Schottky (band toward the XIAO) → | 5V |
+| pin 33, GND (or 38) | | GND |
+| pin 32, GPIO22 (bridge TX) | → | D7 / GPIO12 (C5 RX) |
+| pin 31, GPIO23 (bridge RX) | ← | D6 / GPIO11 (C5 TX) |
 
-Both boards use 3.3 V logic, so no level shifter. Keep the C5's antenna away
-from the S3 board, the W5500 and the PoE module.
+Both boards use 3.3 V logic: no level shifter. Keep the C5's antenna away
+from the P4 board and the PoE module.
 
-**Safety and power:**
+**Power:**
 
-- Waveshare doesn't say whether the PoE module isolates its output. Until you
-  know it does, **don't plug a laptop into either board while the gate is on
-  PoE**: the S3's USB VBUS, the header VBUS pin and the PoE 5 V are one net.
-- On the bench without PoE (option A): the S3's only USB-C port goes to the
-  C5, so power the S3 board through header H1 pin 1 (5 V) and GND.
-- The C5 takes about 100 mA in RotorHazard mode.
+- P1-39 is the P4's 5 V rail after its own diode, about 4.7 V. The Schottky
+  drops it to about 4.4 V at the XIAO, which is fine, and stops a PC on the
+  C5's USB-C from feeding the P4: you can flash the C5 while it's wired.
+- **Not a 1N4007** (or another silicon rectifier): its ~0.85 V drop browns
+  the C5 out. In testing its TX sat low and it never answered the bridge.
+- Without any diode it works, but then **don't plug the C5 into a PC**:
+  the PC's 5 V would meet the P4's.
+- The C5 takes about 100 mA.
 
-## 3. Flash the bridge (S3-ETH)
+## 3. Flash the bridge
 
-Needs PlatformIO (the same setup as the Widscan58 firmware; on Windows run it
-from PowerShell or cmd, not Git Bash).
+Connect the P4's USB-C (H2, a CH343P serial chip with auto-reset) to the PC:
 
 ```sh
-cd bridge
-pio run -t upload          # S3 board's USB-C to the PC
+python tools/p4fw.py            # build, flash, check (from the repo root)
 ```
 
-If the upload can't connect (a board running something else, or the bridge
-in LINK USB mode): hold **BOOT**, press **RESET**, release **BOOT**, then upload
-again, and press RESET afterwards.
+Details, single steps and troubleshooting: [P4-firmware.md](P4-firmware.md).
+Settings in NVS survive a flash.
+
+S3-ETH: `cd bridge && pio run -e esp32s3eth -t upload` over its USB-C. If the
+upload can't connect, hold **BOOT**, press **RESET**, release **BOOT**, upload,
+then press RESET.
 
 The bridge boots with: LINK USB, DHCP, hostname `widscan58-xxxx` (the last
-four hex digits of its MAC), node port **2217**, console port **2218**.
+four hex digits of its MAC), node port **2217**, console port **2218**, pass
+beeps on.
 
 ## 4. Set up the C5
 
-**Option A:** nothing. Any Widscan58 firmware boots in RotorHazard mode.
-Set the receiver defaults you want for racing (gain, FFT size, filter) with
-the web UI's RotorHazard page and Save, as for a USB node; you can also do
-it later through the bridge (`C5 …` below).
+**Widscan58, LINK USB:** nothing; it boots in RotorHazard mode. Set the
+racing defaults (gain, FFT size, filter) with the web UI's RotorHazard page
+and Save, or later through the bridge (`C5 …`, section 5).
 
-**Option B:** the C5 needs firmware with the UART link. From the widscan58
-repo root (with this repo checked out next to it as `c5netbridge`):
+**Widscan58, LINK UART:** the firmware needs the UART link patch. From the
+widscan58 repo root, with this repo next to it as `c5netbridge`:
 
 ```sh
 git apply ../c5netbridge/c5-uart-link/c5-uart-link.patch
@@ -106,93 +110,117 @@ cd firmware && pio run -e esp32c5 -t upload
 cd .. && git apply -R ../c5netbridge/c5-uart-link/c5-uart-link.patch    # leave the repo clean
 ```
 
-Then, still on USB (web UI's Protocol console, or
-`python tools/widscan58cli.py cmd …`):
+Then on the C5's USB (web UI's Protocol console, or
+`python tools/widscan58cli.py cmd …`): `LINK UART 11 12 921600`, `LINK SAVE`.
+`LINK?` should show `"uart":{"tx":11,"rx":12,"baud":921600}`.
 
-```
-LINK UART 11 12 921600
-LINK SAVE
-LINK?
-```
+**C5MK:** stock 1.2.2 or later for LINK USB; for LINK UART the
+`c5mkaio_rhuart` build from the fork (flashing steps in
+[FPVGateC5MK.md](FPVGateC5MK.md), "Setup with the ESP32-P4-ETH"). Its UART
+link is on from boot.
 
-`LINK?` should answer
-`LINK {"owner":"USB","uart":{"tx":11,"rx":12,"baud":921600},"saved":{…},…}`.
-The UART link is off until configured, so boards using those pins for
-something else are unaffected.
+## 5. Configure the bridge
 
-## 5. Configure the bridge (optional)
+The defaults work on a network with DHCP. For LINK UART, or to change
+anything, open the configuration console:
 
-The defaults work on a network with DHCP. To change them, open the
-configuration console:
+- **USB-C** (P4-ETH, always): `python -m serial.tools.miniterm COM17 115200`
+  (the CH343 port; `python tools/p4fw.py ports` finds it).
+- **TCP** (once it has an address):
+  `python -m serial.tools.miniterm socket://<ip>:2218`, or `nc <ip> 2218`.
+- S3-ETH: TCP, or in LINK UART mode its USB-C.
 
-- **TCP** (always, once it has an address):
-  `python -m serial.tools.miniterm socket://widscan58-xxxx.local:2218`
-  (or the IP address; `nc host 2218` works too).
-- **USB** (LINK UART mode only): the S3's USB-C port as a serial port, e.g.
-  `python -m serial.tools.miniterm COM9 115200`.
-
-Type a command and Enter. Settings changes are *pending* until `SAVE` and
-`REBOOT`; `STATUS?` shows what runs now, `PENDING?` what the next boot will
-use.
+Type a command and Enter. Network and link settings are *pending* until
+`SAVE` and `REBOOT`; `STATUS?` shows what runs now, `PENDING?` what the next
+boot uses. `BEEP` settings take effect at once.
 
 | Command | Does |
 |---|---|
 | `INFO` | `widscan58-bridge\|<version>\|<MAC>\|<IP>\|<hostname>` |
-| `STATUS?` | JSON: Ethernet, IP, link, C5 state, clients, owner, byte and error counters, heap |
+| `STATUS?` | JSON: Ethernet, IP, LED state, link, C5 state, clients, owner, byte, probe and error counters, heap |
 | `PENDING?` | The settings the next boot will use |
 | `NET DHCP` | Address by DHCP (default) |
 | `NET STATIC <ip> <mask> <gateway> [dns]` | Fixed address, e.g. `NET STATIC 192.168.1.51 255.255.255.0 192.168.1.1` |
 | `NAME <hostname>` | mDNS name (`<hostname>.local`) and DHCP hostname |
 | `PORT <n>` | Node port RotorHazard connects to (default 2217) |
 | `CONSOLE <n>` / `CONSOLE OFF` | TCP console port (default 2218) |
-| `LINK USB` | C5 on the S3's USB-C (default) |
-| `LINK UART [<tx> <rx> [baud]]` | C5 on a UART (default GPIO17 TX, GPIO16 RX, 921600) |
-| `C5 <command>` | Send one Widscan58 command to the C5 and print its reply, e.g. `C5 CONFIG?`, `C5 GAIN MANUAL 45`, `C5 CONFIG SAVE`. Only while RotorHazard isn't connected |
-| `SAVE` | Store the pending settings |
+| `LINK USB` | C5 on the USB host port (default; J3 on the P4) |
+| `LINK UART [<tx> <rx> [baud]]` | C5 on a UART. P4 default GPIO22 TX, GPIO23 RX; S3 GPIO17, GPIO16; 921600 |
+| `C5 <command>` | One text command to the C5 and its reply, e.g. `C5 CONFIG?`, `C5 GAIN MANUAL 45` (Widscan58). Only while RotorHazard isn't connected |
+| `BEEP PASS` / `BEEP OFF` | Pass beeps on or off (default on; P4-ETH) |
+| `BEEP VOL <0-100>` | Volume (default 70) |
+| `BEEP PITCH FIXED` / `BEEP PITCH SEAT` | One 2 kHz tone, or a pitch per seat (seat 1 lowest, two semitones a seat) |
+| `BEEP TEST [seat]` | Play a beep now: the fixed tone, or seat 1–8's |
+| `BEEP?` | Speaker state, settings, beeps played, lap replies read and passes seen since RotorHazard connected |
+| `SAVE` | Store the settings |
 | `REBOOT` | Restart (applies saved settings) |
-| `DEFAULTS` | Pending settings back to the defaults (then `SAVE`, `REBOOT`) |
+| `DEFAULTS` | Settings back to the defaults (then `SAVE`, `REBOOT`) |
 | `HELP` | List the commands |
 
-**Holding BOOT for 3 seconds** while the bridge runs switches it to LINK UART
-and reboots: the way back to the USB console if the TCP console can't be
-reached.
-
-Example, a gate with a fixed address and a name:
+A gate on LINK UART with a fixed address and a name:
 
 ```
+LINK UART 22 23 921600
 NET STATIC 192.168.1.51 255.255.255.0 192.168.1.1
 NAME gate1
 SAVE
 REBOOT
 ```
 
+S3-ETH only: **holding BOOT for 3 seconds** switches to LINK UART and
+reboots, the way back to its USB console if TCP can't be reached.
+
 ## 6. Add the gate to RotorHazard
 
-RotorHazard needs the `socket-serial-ports` branch (see section 1). In
-Advanced Settings → Hardware → Serial Ports, add
+In Advanced Settings → Hardware → Serial Ports, add `socket://gate1.local:2217`
+or `socket://192.168.1.51:2217`; or in `config.json`:
+`"SERIAL_PORTS": ["socket://192.168.1.51:2217"]`. Restart the server. The
+gate shows up as 8 seats, like a USB node. If `.local` names don't resolve on
+the laptop (some VPN clients block mDNS), use the IP address, and give the
+gate a fixed one (`NET STATIC`, or a DHCP reservation).
 
-```
-socket://gate1.local:2217
-```
+### Check it
 
-(or `socket://192.168.1.51:2217`), or in `config.json`:
-`"SERIAL_PORTS": ["socket://gate1.local:2217"]`. Restart the server. The gate
-shows up as 8 seats, like a USB node. If mDNS names don't resolve on the
-laptop, use the IP address.
+1. `STATUS?`: `"eth":"up"`, an IP, `"c5":"usb_open"` (LINK USB) or
+   `"c5":"answering"` (LINK UART), `"listening":1`, LED `ready`.
+2. With RotorHazard stopped: `python tools/rtt_check.py socket://<ip>:2217`.
+   Expect 8 seats, a round trip under ~1 ms median and 0 errors.
+3. Start RotorHazard. `STATUS?` shows `"owner":"<laptop ip>:<port>"`, the LED
+   flickers and the byte counters grow.
+4. Pull the gate's Ethernet cable and plug it back: RotorHazard reconnects
+   by itself and restores frequencies and thresholds (about 30 s on PoE,
+   most of it RotorHazard's 10 s retry).
 
-## 7. Check it
+## 7. Pass beeps (ESP32-P4-ETH)
 
-1. `STATUS?` on the console: `"eth":"up"`, an IP, `"c5":"usb_open"` (LINK USB)
-   or `"c5":"answering"` (LINK UART), `"listening":1`.
-2. With RotorHazard stopped, from the laptop:
-   `python rtt_check.py socket://gate1.local:2217`. Expect a round
-   trip under ~1 ms median and 0 errors. (Through `netbridge.py` on a PC, a
-   C5 measured 0.13 ms.)
-3. Start RotorHazard. `STATUS?` now shows `"owner":"<laptop ip>:<port>"` and
-   growing byte counters.
-4. Pull the gate's Ethernet cable for a few seconds and plug it back: within
-   about 5 s RotorHazard reconnects and restores the frequencies and
-   thresholds.
+Plug a small speaker (the 2-wire one sold with the board, or any 4–8 Ω
+speaker) into **SPK**. The bridge beeps each time RotorHazard counts a pass:
+one 100 ms tone per pass, ~0.1–0.4 s after the quad goes through (when the C5
+closes the pass, plus up to one RotorHazard poll). `BEEP PITCH SEAT` gives
+each seat its own pitch, so you can tell who passed.
+
+How: the bridge reads the lap count in RotorHazard's own polling as it
+forwards it (each seat's `READ_LAP_PASS_STATS` reply, checksum checked) and
+beeps when one goes up. It changes and holds back nothing; the tone is played
+by a low-priority task through the board's ES8311 codec and NS4150B
+amplifier. Measured: round trip and polling loop unchanged with it on. No
+beep for the first readings after RotorHazard connects or when the counts
+drop (a new race), and no RotorHazard, no beeps.
+
+The S3-ETH has no speaker; `BEEP?` there shows `"speaker":"none"`.
+
+## 8. Status LED
+
+P4-ETH: an external LED, GPIO26 (P1-29) → 330–470 Ω → LED → GND (P1-28).
+S3-ETH: its RGB LED (blue). `STATUS?` reports the same as `led`.
+
+| LED | `led` | Meaning |
+|---|---|---|
+| Short blip every 2 s | `no_link` | No Ethernet link |
+| Slow blink | `no_ip` | Link up, no IP address yet |
+| Double blink | `no_c5` | No C5 |
+| Solid | `ready` | C5 there, no client |
+| Fast flicker | `bridging` | RotorHazard (a client) owns the link |
 
 ## How it behaves
 
@@ -205,38 +233,51 @@ laptop, use the IP address.
 - **Listens only while the C5 answers.** RotorHazard opens a configured node
   when its port appears. LINK USB: the port listens while the C5's USB is
   open. LINK UART: while no client owns the link the bridge sends the C5 a
-  presence probe (one 0xFF byte, about once a second; the patched firmware
-  answers `FF 57 35 38` and treats it as nothing else), and listens while
-  the C5 answered in the last 3.5 s.
+  presence probe (one 0xFF byte, about once a second; both UART firmwares
+  answer `FF 57 35 38`), and listens while the C5 answered in the last 3.5 s.
 - **No radio on the bridge.** Wi-Fi and Bluetooth are never started; their
-  drivers aren't in the firmware at all, and the build fails if a dependency
-  ever adds them. The S3 stays silent next to the C5's receiver.
-- **Nothing resets the C5.** The C5 keeps running across RotorHazard
-  restarts and cable pulls; RotorHazard syncs to its lap counter.
-- **C5 with both ports (option B).** The C5 answers whichever port spoke
-  last, but a port only takes over after the other has been quiet for
-  200 ms; input in between is dropped and counted (`LINK?` "conflicts"). So
-  close RotorHazard (or unplug the gate) before using the web UI on the C5's
-  USB, and the reverse.
+  drivers aren't in the firmware, so the bridge stays silent next to the
+  C5's receiver.
+- **Nothing resets the C5.** It keeps running across RotorHazard restarts
+  and cable pulls; RotorHazard syncs to its lap counter.
+- **A C5 with both ports (LINK UART).** The C5's USB stays usable. Widscan58
+  answers whichever port spoke last, after the other has been quiet for
+  200 ms; C5MK keeps RotorHazard on the port that claimed it and its USB
+  console stays free. Close RotorHazard before using Widscan58's web UI on the
+  C5's USB.
 
 ## Troubleshooting
 
 | Symptom | Check |
 |---|---|
 | No address | `STATUS?` `"eth"`: `down` is the cable or switch. PoE needs an 802.3af switch port. |
-| `"listening":0` | The C5 isn't seen. LINK USB: data cable? C5 running? LINK UART: TX/RX crossed? `LINK?` on the C5 shows the UART? Same baud on both? |
-| RotorHazard finds no node | Is `"owner"` empty and `"listening":1`? Try `rtt_check.py`. Is RotorHazard on the `socket-serial-ports` branch? |
-| Slow updates | A wired network; nothing else using the gate's port (`STATUS?` "takeovers" rising means two programs fight over it). |
-| Lost the console in LINK USB mode | TCP port 2218, or hold BOOT 3 s (back to LINK UART and the USB console). |
-| `"uart_errors"` grows at every C5 reset | Normal: the C5's ROM prints a boot banner at 115200 on its TX pin. |
-| Upload to the S3 fails | BOOT + RESET (section 3). |
+| `"listening":0` | The C5 isn't seen. LINK USB: data lead? C5 running? LINK UART: TX/RX crossed? C5 firmware with the UART link? Same baud? Is the C5 powered (its LED)? |
+| LINK UART, C5 LED on but no replies, TX stuck low | Low supply: a silicon diode in the 5 V wire. Use a Schottky. |
+| RotorHazard finds no node | `"owner"` empty and `"listening":1`? Try `tools/rtt_check.py`. RotorHazard on the `socket-serial-ports` branch? |
+| Slow updates | A wired network; nothing else on the gate's port (`STATUS?` `takeovers` rising means two programs fight over it). |
+| No beeps | `BEEP?`: `"speaker":"ok"`, mode `PASS`? `BEEP TEST` audible? `lap_replies` growing while RotorHazard runs? |
+| `uart_errors` grows at each C5 reset | Normal: the C5's ROM prints a boot banner at 115200 on its TX pin. |
+| Flashing the P4 fails or hangs | [P4-firmware.md](P4-firmware.md), troubleshooting. |
+
+## Known issues
+
+- **P4-ETH restarted once** when a C5 was plugged into J3 while running
+  (probably the C5's inrush on the 5 V rail). Plug the C5 in before power-up.
+- **USB-C and PoE together** on the P4-ETH: not verified that both may feed
+  the board at once. Flash on the bench with the Ethernet cable out, or
+  check the schematic first.
+- **Names say Widscan58** (hostname `widscan58-xxxx`, mDNS
+  `_widscan58._tcp`, `INFO widscan58-bridge`) whatever the C5 runs. Use
+  `NAME` per gate.
+- The S3-ETH bridge and the Widscan58 UART patch are built but have not run
+  on hardware.
 
 ## Files
 
 | Path | What |
 |---|---|
-| `bridge/` | S3-ETH bridge firmware (PlatformIO + ESP-IDF 5.5.5): `main.c`, `eth.c` (W5500, DHCP/static, mDNS `_widscan58._tcp`), `c5link.c` (UART or USB host), `server.c` (TCP), `console.c`, `settings.c`, `board.h` (pins) |
-| `c5-uart-link/` | Patch for the Widscan58 C5 firmware: the UART host link (`LINK` commands) and the presence probe |
-| `netbridge.py` | The same bridge as a PC program, for a C5 on the PC's USB |
-| `rtt_check.py` | Round-trip and polling-loop timing through any bridge |
-| `docs/` | This manual, the wiring diagram, the design plan (NetworkGate.md), datasheets |
+| `bridge/src/` | Bridge firmware: `main.c`, `eth.c` (P4 EMAC + IP101 or S3 W5500; DHCP/static, mDNS), `c5link.c` (UART or USB host), `server.c` (TCP, ownership), `console.c`, `settings.c` (NVS), `led.c`, `lapwatch.c` (passes from the forwarded traffic), `beep.c` (P4 speaker), `board.h` (pins) |
+| `bridge/test/` | Host test for `lapwatch.c` (any C compiler; see the file's header) |
+| `c5-uart-link/` | Patch for Widscan58: the UART host link (`LINK` commands) and the presence reply |
+| `tools/` | `p4fw.py` (build/flash/check the P4), `netbridge.py` (the bridge as a PC program), `rtt_check.py` (timing) |
+| `docs/` | This manual, wiring diagrams, design and status log, datasheets |

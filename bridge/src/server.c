@@ -25,6 +25,8 @@
 #include "c5link.h"
 #include "console.h"
 #include "eth.h"
+#include "beep.h"
+#include "lapwatch.h"
 #include "server.h"
 #include "settings.h"
 
@@ -53,6 +55,8 @@ static console_t con[MAX_CONSOLES];
 static int node_listen = -1, con_listen = -1;
 static SemaphoreHandle_t lock; /* owner, cl[].fd, discard, capture */
 static volatile int owner = -1;
+/* Pass beeps: the owner's traffic, watched after it is sent on. */
+static lapwatch_t lw;
 static size_t discard;
 static volatile bool capture;
 static char *cap_buf;
@@ -104,6 +108,7 @@ static void take_over(int i) {
         st.takeovers++;
     }
     owner = i;
+    lapwatch_reset(&lw);
     /* Nothing the C5 sent before belongs to the new client. */
     c5_flush_driver();
     discard = c5_bytes_waiting();
@@ -140,6 +145,7 @@ static void forward_task(void *arg) {
                     done += (size_t)k;
                 }
                 st.to_client_bytes += done - off;
+                beep_passes(lapwatch_c5(&lw, buf + off, n - off));
             } else {
                 c5_probe_rx(buf + off, n - off);
                 if (capture) {
@@ -293,6 +299,11 @@ static void net_task(void *arg) {
                 continue;
             }
             if (owner != i) take_over(i);
+            /* Seen before it goes out, so the watcher knows which command
+             * the C5's reply answers. A few microseconds. */
+            xSemaphoreTake(lock, portMAX_DELAY);
+            if (owner == i) lapwatch_client(&lw, buf, (size_t)n);
+            xSemaphoreGive(lock);
             if (c5_write(buf, (size_t)n) == ESP_OK) st.from_client_bytes += (uint32_t)n;
         }
         for (int i = 0; i < MAX_CONSOLES; i++)
@@ -311,6 +322,11 @@ esp_err_t server_start(void) {
 }
 
 bool server_has_owner(void) { return owner >= 0; }
+
+void server_lap_stats(uint32_t *replies, uint32_t *passes) {
+    *replies = lw.replies;
+    *passes = lw.passes;
+}
 
 bool server_link_idle(void) { return owner < 0 && !capture; }
 

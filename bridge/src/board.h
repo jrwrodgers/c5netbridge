@@ -35,6 +35,16 @@
 #define LED_GPIO 26
 #define LED_WS2812 0
 
+/* Speaker (SPK, H6): ES8311 codec (I2C 0x30, I2S) and NS4150B amplifier. */
+#define HAVE_SPEAKER 1
+#define AUDIO_I2C_SDA 7
+#define AUDIO_I2C_SCL 8
+#define AUDIO_I2S_MCLK 13
+#define AUDIO_I2S_BCLK 12
+#define AUDIO_I2S_WS 10
+#define AUDIO_I2S_DOUT 9 /* to the codec's DSDIN; ASDOUT (11) is unused */
+#define AUDIO_PA_EN 53
+
 /* Header pins the UART may use: free GPIOs of P1 (not I2C, USB or the LED). */
 #define UART_PIN_MASK (0x7CULL | 0xFFC000ULL | (1ULL << 27) | (1ULL << 32) | (1ULL << 33) |                        (1ULL << 46) | (1ULL << 47) | (1ULL << 48) | (1ULL << 54))
 
@@ -63,6 +73,7 @@
 #define LED_WS2812 1
 
 #define BOOT_BUTTON 0
+#define HAVE_SPEAKER 0
 #define CONSOLE_ON_UART 0
 
 #endif

@@ -23,3 +23,5 @@ typedef struct {
     uint32_t connections, takeovers, refused, to_client_bytes, from_client_bytes;
 } server_stats_t;
 void server_stats(server_stats_t *s);
+/* Lap-stats replies seen and passes found (lapwatch) since the owner connected. */
+void server_lap_stats(uint32_t *replies, uint32_t *passes);

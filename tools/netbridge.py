@@ -20,9 +20,9 @@ TCP connections have Nagle's algorithm off (TCP_NODELAY).
 - When the board is unplugged or resets, the bridge drops its clients and
   stops listening, then reopens the port and listens again.
 
-    python netbridge.py                    # first Espressif USB device, port 2217 on all interfaces
-    python netbridge.py -p COM7 --listen 127.0.0.1 --tcp-port 2217 --stats 10
-    python netbridge.py --firmware c5mk    # FPVGate C5MK: nothing is sent to the C5 on open
+    python tools/netbridge.py                    # first Espressif USB device, port 2217 on all interfaces
+    python tools/netbridge.py -p COM7 --listen 127.0.0.1 --tcp-port 2217 --stats 10
+    python tools/netbridge.py --firmware c5mk    # FPVGate C5MK: nothing is sent to the C5 on open
 """
 import argparse
 import os
@@ -299,7 +299,7 @@ def main():
     ap.add_argument("--stats", type=float, default=0, metavar="SECS", help="print traffic counters every SECS")
     ap.add_argument("--trace", action="store_true", help="print every byte passed, in hex")
     ap.add_argument("-v", "--verbose", action="store_true", help="log every TCP connection")
-    ap.add_argument("--tools-dir", default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    ap.add_argument("--tools-dir", default=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                                                         "widscan58", "tools"), help=argparse.SUPPRESS)  # (ttyfix.py)
     args = ap.parse_args()
     try:

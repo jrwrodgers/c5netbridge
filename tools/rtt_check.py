@@ -10,7 +10,7 @@ Connects as RotorHazard would (TCP_NODELAY on) and times:
 
 Don't run it while RotorHazard is connected: it takes over the link.
 
-    python rtt_check.py socket://127.0.0.1:2217 [-n 500] [--loops 50]
+    python tools/rtt_check.py socket://127.0.0.1:2217 [-n 500] [--loops 50]
 """
 import argparse
 import socket

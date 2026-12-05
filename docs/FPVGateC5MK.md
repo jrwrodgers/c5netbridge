@@ -2,9 +2,11 @@
 
 c5netbridge was built around the Widscan58 firmware, but the C5 can run
 [FPVGate C5MK](https://github.com/LouisHitchcock/FPVGateC5MK) instead. This
-page covers what changes. It is based on reading C5MK 1.2.5 (`multipilot/`,
-`docs/USB_ROTORHAZARD.md`, `docs/LINK_PROTOCOL.md`). Nothing here has been
-run on hardware yet; see [TODO.md](../TODO.md).
+page covers what changes. Both links run on hardware behind the
+ESP32-P4-ETH: option A (LINK USB) with stock C5MK 1.3.0 (2026-12-03), and
+option B (LINK UART) with the `c5mkaio_rhuart` build from the fork
+`jrwrodgers/FPVGateC5MK`, branch `rh-uart-link` (2026-12-05), round trips
+halved.
 
 ![C5MK wiring with the ESP32-P4-ETH](wiring-p4-c5mk.svg)
 
@@ -12,13 +14,12 @@ run on hardware yet; see [TODO.md](../TODO.md).
 
 | Link | Widscan58 | FPVGate C5MK |
 |---|---|---|
-| **LINK USB** (C5's USB-C into the bridge) | Works, stock firmware | **Works, stock firmware ≥ 1.2.2** (no bridge change) |
-| **LINK UART** (4 wires, C5's USB free) | Needs `c5-uart-link.patch` | **Needs a C5MK patch** (planned, not written) |
+| **LINK USB** (C5's USB-C into the bridge) | Works, stock firmware (tested) | **Works, stock firmware ≥ 1.2.2** (tested with 1.3.0; no bridge change) |
+| **LINK UART** (4 wires, C5's USB free) | Needs `c5-uart-link.patch` | **`c5mkaio_rhuart` build** (fork branch `rh-uart-link`; tested: 0.52 ms round trip, 14.1 ms 8-seat loop) |
 
-The plan: get LINK USB running with the ESP32-P4-ETH first, then write a
-C5MK patch for LINK UART. The UART link leaves the C5's USB-C free, so new
-C5MK builds can be flashed from a laptop at the gate without unplugging
-anything.
+The UART link leaves the C5's USB-C free, so new C5MK builds can be flashed
+from a laptop at the gate without unplugging anything (with the Schottky in
+the 5 V wire).
 
 ## How C5MK talks to RotorHazard
 
@@ -80,7 +81,7 @@ Nothing changes in the bridge firmware:
    (`"c5":"usb_open"`) and the IP. Optional: `C5 status` for
    C5MK's own status line.
 6. From the RotorHazard PC:
-   `python rtt_check.py socket://widscan58-xxxx.local:2217` (8 seats, round
+   `python tools/rtt_check.py socket://widscan58-xxxx.local:2217` (8 seats, round
    trips), then stop it.
 7. RotorHazard (the `socket-serial-ports` branch): add
    `socket://widscan58-xxxx.local:2217` to `SERIAL_PORTS`, restart, and check
@@ -91,58 +92,77 @@ Nothing changes in the bridge firmware:
 
 ### The PC bridge
 
-For a C5MK on the PC's own USB: `python netbridge.py --firmware c5mk`. The
+For a C5MK on the PC's own USB: `python tools/netbridge.py --firmware c5mk`. The
 default (`widscan58`) sends `PROTOCOL RH` after opening the port, which a
 C5MK already in node mode would take as RotorHazard bytes.
 
-## Option B: LINK UART (planned C5MK patch)
+## Option B: LINK UART (C5MK `c5mkaio_rhuart`)
 
-What the patch would have to do, in C5MK's `multipilot/` source:
+The change, in C5MK's `multipilot/` source (fork `jrwrodgers/FPVGateC5MK`,
+branch `rh-uart-link`, from the `v1.3.0` tag). The `c5mkaio_rhuart` build
+turns it on with `NODE_RH_UART=1`; stock builds are unchanged.
 
-- Accept RotorHazard's protocol on the link UART too: a 0x22 there claims the
-  UART the way it claims USB (`node.cpp` `usbByte()` → a transport-neutral
-  version, with `rh_usb` writing to whichever port claimed it). C5MK's
-  FPVGate S3 protocol stays as it is for anyone who uses it; a valid FPVGate
-  line would still take the UART back.
-- While RotorHazard holds the UART, the USB console stays usable (status,
-  dashboard read-only?) and USB flashing works. To decide: whether a USB
-  console command may take the radio while RotorHazard holds the UART.
-- Answer RotorHazard promptly: check the UART for RotorHazard bytes between
-  pilot visits (~121 µs apart), not once per scan cycle (~0.92 ms) as C5MK
-  does for USB. RotorHazard places each read halfway through the round trip,
-  so a reply that waits for the end of a cycle shifts the pass time by up to
-  half that wait: 0–0.46 ms per pass now, at most ~0.06 ms per visit. The
-  check is cheap (C5MK only reads its UART when bytes are waiting). Through
-  the bridge over USB, C5MK 1.3.0 measured a 0.99 ms median round trip and a
-  23.8 ms 8-seat loop; measure the patched UART link the same way
-  (`rtt_check.py`, same C5).
-- A presence reply the bridge can probe without disturbing anything. The
-  bridge's LINK UART probe today sends a lone 0xFF and expects `FF 57 35 38`
-  (Widscan58's patch). Either the C5MK patch answers the same probe, or the
-  bridge gets a per-firmware probe (`LINK UART … C5MK`). Answering the same
-  probe keeps the bridge unchanged.
-- Pins: C5MK's existing link UART: from 1.3.0 the `c5mkaio` build's D6/D7
-  (GPIO11 TX, GPIO12 RX), as Widscan58; older `xiaoc5` builds D4/D5. At 921600 baud.
-- Base it on C5MK 1.3.0 or later, not 1.2.5: 1.3.0 reworked `node.cpp` (UART
-  heartbeat, OTA trial images, status LEDs, a shared 95 ms median filter). It is
-  in upstream's `work/remote-handoff-20261122` branch; the local clone's `main`
-  is still at 1.2.5. The bridge side stays
-  `LINK UART 22 23 921600` on the P4 (P1-32 TX, P1-31 RX).
-- Power: with the UART link the C5 runs from the bridge's 5 V. Plugging a
-  PC into the C5's USB-C at the same time gives it two 5 V sources: check
-  the XIAO ESP32-C5 schematic for how its 5V pin and USB VBUS are joined
-  before doing that. If they're joined directly, add a Schottky diode in the
-  5 V wire from the bridge, or leave that wire off while a PC is connected.
+- **0x22 on the link UART claims it for RotorHazard**, the way it claims USB:
+  `rh_usb` (the RotorHazard core) replies on whichever port claimed it. A
+  session ends as a USB one does (`node off`, RF error). C5MK's FPVGate S3
+  protocol on the UART is untouched while RotorHazard doesn't hold it.
+- **The USB console stays free** while RotorHazard holds the UART: status,
+  `node`, settings and USB flashing work. `node` ends with
+  `rotorhazard off|on USB|on UART (uart link on)`.
+- **Prompt replies:** the UART is read between pilot visits (a hook after
+  each slot of the scan cycle, ~121 µs apart), not once per scan cycle
+  (~0.92 ms) as C5MK does for USB. RX timeout one character. Frequency
+  writes that arrive mid-cycle are held to the end of the cycle. Result:
+  round trip 0.99 → 0.52 ms, 8-seat loop 23.8 → 14.1 ms.
+- **Presence reply:** a lone 0xFF while idle gets `FF 57 35 38`, the same
+  reply as Widscan58's patch, so the bridge needs no per-firmware setting.
+- **Pins:** the `c5mkaio` build's link UART, D6 / GPIO11 TX and D7 / GPIO12
+  RX, at 921600 baud. The bridge side is `LINK UART 22 23 921600` on the P4
+  (P1-32 TX, P1-31 RX).
+- **Host tests** (MSVC or gcc): node, rh_usb and host suites pass unchanged.
+- Power: with the UART link the C5 runs from the bridge's 5 V (P1-39,
+  ~4.7 V, already after the P4's own diode D2) through a Schottky diode in
+  the 5 V wire (e.g. SS14; anode at P1-39, band toward the XIAO). A PC on the
+  C5's USB-C then can't feed the P4, so the C5 can be flashed while wired.
+  About 4.4 V reaches the XIAO: check its 3V3 once. It must be a Schottky:
+  a 1N4007 (silicon, ~0.8–0.9 V drop) browned the C5 out in testing (its
+  TX sat low and it never answered the bridge).
+
+### Setup with the ESP32-P4-ETH (option B)
+
+1. Wire it as in [wiring-p4-c5mk.svg](wiring-p4-c5mk.svg), option B: P1-39
+   → Schottky → XIAO 5V, P1-33 → GND, P1-32 → D7, P1-31 → D6, LED on
+   P1-29/28. Unplug the J3 lead.
+2. Flash the C5 from a PC over its own USB-C (the gate can stay wired). In
+   PowerShell, in the fork's `multipilot/`, with C5MK's own PlatformIO
+   folder (it pins an older ESP-IDF whose Python packages must not mix with
+   the bridge's and Widscan58's):
+   ```powershell
+   $env:PLATFORMIO_CORE_DIR = "$env:USERPROFILE\.platformio-c5mk"
+   & "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" run -e c5mkaio_rhuart -t upload --upload-port COMx
+   ```
+3. C5MK's USB console (`mp.py` or a terminal): `node` ends with
+   `rotorhazard off (uart link on)`.
+4. P4 console (USB-C, or TCP 2218): `LINK UART 22 23 921600`, `SAVE`,
+   `REBOOT`. `STATUS?` then shows `"link":"uart"` and the C5 answering the
+   probe; the LED goes solid.
+5. `python tools/rtt_check.py socket://<P4 IP>:2217`: measured 2026-12-05, round
+   trip median 0.52 ms (p99 0.63), 8-seat loop 14.25 ms, 0 errors. Over LINK
+   USB the same C5MK gave 0.99 ms and 23.8 ms: reading the UART between pilot
+   visits halves the round trip.
+6. RotorHazard: 8 seats, live RSSI; `node` on the C5's USB console shows
+   `rotorhazard on UART`.
+7. Flash a new build over the C5's USB-C while RotorHazard is running: the
+   seats should come back by themselves after the C5 restarts.
 
 ### Licensing
 
 C5MK is CC BY-NC-SA 4.0 (non-commercial; a commercial licence is available
 from its author). c5netbridge is GPL-3.0-or-later and only interoperates
 with C5MK over the wire, so no C5MK code goes into this repo's bridge or
-tools. The UART patch is a modification of C5MK, so it must be published
-under C5MK's licence, with credit: keep it in its own folder
-(`c5mk-uart-link/`) with its own licence note, or offer it to C5MK upstream
-(the cleaner route; the user's fork is `jrwrodgers/FPVGateC5MK`).
+tools. The UART change is a modification of C5MK, so it lives in the fork
+`jrwrodgers/FPVGateC5MK` (branch `rh-uart-link`) under C5MK's licence, with
+its credit, not in this repo. Once tested it can be offered upstream.
 
 ## Other bridge changes worth making
 

@@ -6,7 +6,7 @@
 
 typedef enum { LINK_USB = 0, LINK_UART = 1 } link_mode_t;
 
-#define SETTINGS_VERSION 1
+#define SETTINGS_VERSION 2
 typedef struct {
     uint8_t version;
     uint8_t link;            /* link_mode_t */
@@ -18,6 +18,11 @@ typedef struct {
     uint8_t pad[3];
     uint32_t ip, mask, gw, dns; /* static IP, network byte order (esp_ip4_addr_t) */
     char hostname[32];
+    /* Version 2: pass beeps (beep.h). They take effect at once (S and P). */
+    uint8_t beep;            /* BEEP_OFF, BEEP_PASS */
+    uint8_t beep_vol;        /* 0-100 */
+    uint8_t beep_pitch;      /* BEEP_PITCH_FIXED, BEEP_PITCH_SEAT */
+    uint8_t pad2;
 } settings_t;
 
 /* S: what this boot runs. P: what the console has set since, saved by SAVE

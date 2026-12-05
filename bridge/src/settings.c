@@ -1,8 +1,10 @@
 /* GPL-3.0-or-later. */
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 #include "esp_mac.h"
 #include "nvs.h"
+#include "beep.h"
 #include "board.h"
 #include "settings.h"
 
@@ -25,6 +27,9 @@ void settings_defaults(settings_t *s) {
     uint8_t mac[6] = {0};
     esp_read_mac(mac, ESP_MAC_ETH);
     snprintf(s->hostname, sizeof(s->hostname), "widscan58-%02x%02x", mac[4], mac[5]);
+    s->beep = BEEP_PASS;
+    s->beep_vol = 70;
+    s->beep_pitch = BEEP_PITCH_FIXED;
 }
 
 void settings_load(void) {
@@ -33,9 +38,15 @@ void settings_load(void) {
     if (nvs_open(NVS_NAMESPACE, NVS_READONLY, &h) == ESP_OK) {
         settings_t s;
         size_t len = sizeof(s);
-        if (nvs_get_blob(h, NVS_KEY, &s, &len) == ESP_OK && len == sizeof(s) && s.version == SETTINGS_VERSION) {
+        esp_err_t e = nvs_get_blob(h, NVS_KEY, &s, &len);
+        if (e == ESP_OK && len == sizeof(s) && s.version == SETTINGS_VERSION) {
             s.hostname[sizeof(s.hostname) - 1] = 0;
             S = s;
+        } else if (e == ESP_OK && len == offsetof(settings_t, beep) && s.version == 1) {
+            /* Version 1 (no beep settings): keep it, with the beep defaults. */
+            memcpy(&S, &s, len);
+            S.version = SETTINGS_VERSION;
+            S.hostname[sizeof(S.hostname) - 1] = 0;
         }
         nvs_close(h);
     }

@@ -6,7 +6,7 @@
     </marker>
   </defs>
   <text x="20" y="32" font-size="17" font-weight="bold" fill="#111">Who owns C5MK's USB port, seen through the bridge (LINK USB)</text>
-  <text x="20" y="52" fill="#555" font-size="12">From FPVGateC5MK 1.2.5's node.cpp and docs/USB_ROTORHAZARD.md. The bridge passes bytes through unchanged and never touches DTR/RTS.</text>
+  <text x="20" y="52" fill="#555" font-size="12">From FPVGateC5MK 1.3.0's node.cpp; tested through the P4 bridge (2026-12-03). The bridge passes bytes through and never touches DTR/RTS.</text>
   <text x="20" y="232" fill="#555" font-size="11.5">0x22 is ignored while an FPVGate S3 holds the radio over C5MK's UART link: don't wire one up as well.</text>
 
   <!-- states -->
