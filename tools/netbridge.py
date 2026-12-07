@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TCP <-> USB serial bridge for a C5 RotorHazard node (Widscan58 or FPVGate C5MK). GPL-3.0-or-later.
+"""TCP <-> USB serial bridge for a C5 RotorHazard timing node. GPL-3.0-or-later.
 
 Stands in for the ESP32-S3-ETH bridge (docs/NetworkGate.md) on a PC: the C5
 is plugged into this machine's USB, and a RotorHazard server (with the
@@ -22,10 +22,9 @@ TCP connections have Nagle's algorithm off (TCP_NODELAY).
 
     python tools/netbridge.py                    # first Espressif USB device, port 2217 on all interfaces
     python tools/netbridge.py -p COM7 --listen 127.0.0.1 --tcp-port 2217 --stats 10
-    python tools/netbridge.py --firmware c5mk    # FPVGate C5MK: nothing is sent to the C5 on open
+    python tools/netbridge.py --open-cmd ""      # send nothing to the C5 after opening its port
 """
 import argparse
-import os
 import socket
 import sys
 import threading
@@ -107,9 +106,7 @@ class Bridge:
             log(f"cannot open {port}: {ex}")
             return False
         if sys.platform.startswith("linux"):
-            try:  # leave the tty usable by Chrome's Web Serial afterwards (tools/ttyfix.py)
-                sys.path.insert(0, self.args.tools_dir)
-                from ttyfix import keep_vmin1
+            try:  # leave the tty usable by Chrome's Web Serial afterwards
                 keep_vmin1(ser)
             except Exception:
                 pass
@@ -118,12 +115,12 @@ class Bridge:
         log(f"opened {port}; waiting {self.args.settle:.1f} s for the board")
         time.sleep(self.args.settle)  # a board reset by the open boots in this time
         ser.reset_input_buffer()
-        if self.args.rh_mode and self.args.firmware == "widscan58":
-            # the C5 boots in RotorHazard mode, but one that was not reset may be in monitor mode
-            ser.write(b"PROTOCOL RH\n")
+        if self.args.open_cmd:
+            # e.g. put a C5 that the open did not reset back into RotorHazard mode
+            ser.write(self.args.open_cmd.encode() + b"\n")
             time.sleep(0.3)
             reply = ser.read(ser.in_waiting or 1)
-            log("PROTOCOL RH -> " + (reply.decode(errors="replace").strip() or "(no reply)"))
+            log(f"{self.args.open_cmd} -> " +(reply.decode(errors="replace").strip() or "(no reply)"))
             ser.reset_input_buffer()
         return True
 
@@ -284,6 +281,16 @@ class Bridge:
         self.serial_loop()
 
 
+def keep_vmin1(ser):
+    """Linux: set VMIN=1 on the tty. termios settings outlive a close, and with pyserial's VMIN=0
+    Chrome's Web Serial reports a later empty non-blocking read as "The device has been lost"."""
+    import termios
+    attrs = termios.tcgetattr(ser.fd)
+    attrs[6][termios.VMIN] = 1
+    attrs[6][termios.VTIME] = 0
+    termios.tcsetattr(ser.fd, termios.TCSANOW, attrs)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("-p", "--port", help="serial port of the C5 (default: the only Espressif USB device)")
@@ -291,16 +298,12 @@ def main():
     ap.add_argument("--listen", default="0.0.0.0", help="address to listen on (127.0.0.1: this machine only)")
     ap.add_argument("--tcp-port", type=int, default=2217)
     ap.add_argument("--settle", type=float, default=2.0, help="seconds to wait after opening the port")
-    ap.add_argument("--firmware", choices=("widscan58", "c5mk"), default="widscan58",
-                    help="the C5's firmware: widscan58 gets PROTOCOL RH after the port opens; c5mk (FPVGate C5MK) "
-                         "gets nothing, as RotorHazard's first byte (0x22) switches its USB to node mode")
-    ap.add_argument("--no-rh-mode", dest="rh_mode", action="store_false",
-                    help="don't send PROTOCOL RH after opening the port (widscan58)")
+    ap.add_argument("--open-cmd", default="PROTOCOL RH", metavar="TEXT",
+                    help="line sent to the C5 after opening its port (default: %(default)s); \"\" sends nothing, "
+                         "for firmware that RotorHazard's first byte puts in node mode")
     ap.add_argument("--stats", type=float, default=0, metavar="SECS", help="print traffic counters every SECS")
     ap.add_argument("--trace", action="store_true", help="print every byte passed, in hex")
     ap.add_argument("-v", "--verbose", action="store_true", help="log every TCP connection")
-    ap.add_argument("--tools-dir", default=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-                                                        "widscan58", "tools"), help=argparse.SUPPRESS)  # (ttyfix.py)
     args = ap.parse_args()
     try:
         Bridge(args).run()

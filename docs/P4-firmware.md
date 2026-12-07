@@ -44,8 +44,8 @@ python tools/p4fw.py
 A good run ends like this:
 
 ```
-INFO   widscan58-bridge|c25deda|80:f1:b2:db:cc:90|192.168.1.116|widscan58-cc90
-eth up  ip 192.168.1.116  host widscan58-cc90  link usb  c5 usb_open  uptime 4 s
+INFO   c5netbridge|c25deda|80:f1:b2:db:cc:90|192.168.1.116|c5netbridge-cc90
+eth up  ip 192.168.1.116  host c5netbridge-cc90  link usb  c5 usb_open  uptime 4 s
 version c25deda matches the last build
 ```
 

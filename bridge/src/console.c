@@ -132,7 +132,7 @@ static void handle(const char *line, console_out_t out, void *ctx) {
         char ip[16], mask[16], gw[16], mac[18];
         eth_ip_info(ip, mask, gw, sizeof(ip));
         eth_mac_str(mac, sizeof(mac));
-        outf(out, ctx, "INFO widscan58-bridge|%s|%s|%s|%s\n", esp_app_get_description()->version, mac, ip, S.hostname);
+        outf(out, ctx, "INFO c5netbridge|%s|%s|%s|%s\n", esp_app_get_description()->version, mac, ip, S.hostname);
     } else if (!strcmp(line, "STATUS?")) {
         send_status(out, ctx);
     } else if (!strcmp(line, "PENDING?")) {

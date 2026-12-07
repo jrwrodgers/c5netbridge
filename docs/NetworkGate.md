@@ -373,8 +373,8 @@ port, that recovers from everything without a power cycle.
      above (in a `board.h`).
    - MAC from `esp_read_mac(…, ESP_MAC_ETH)`.
    - DHCP by default, or a static IP from NVS. Hostname from NVS, default
-     `widscan58-<last 4 MAC hex>`.
-   - mDNS: the hostname, plus a service `_widscan58._tcp` on the TCP port with
+     `c5netbridge-<last 4 MAC hex>`.
+   - mDNS: the hostname, plus a service `_c5netbridge._tcp` on the TCP port with
      a TXT record `ver=<bridge version>`.
 2. **UART to the C5.** `UART_NUM_1`, pins and baud from NVS (default 921600;
    pins per `board.h`), 8N1, no flow control. RX buffer 4096, TX buffer 4096.
@@ -409,7 +409,7 @@ port, that recovers from everything without a power cycle.
      errors/overflows.
 4. **Configuration console** on the S3's USB (USB Serial/JTAG), line based,
    in the style of the C5's commands:
-   - `INFO` → `widscan58-bridge|<version>|<MAC>|<IP>|<hostname>`
+   - `INFO` → `c5netbridge|<version>|<MAC>|<IP>|<hostname>`
    - `STATUS?` → JSON: link up/down, IP, client address, counters, uptime.
    - `NET DHCP`, `NET STATIC <ip> <mask> <gw> [dns]`, `NAME <hostname>`,
      `PORT <n>`, `UART <tx> <rx> <baud>`

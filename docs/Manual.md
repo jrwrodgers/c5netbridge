@@ -91,7 +91,7 @@ S3-ETH: `cd bridge && pio run -e esp32s3eth -t upload` over its USB-C. If the
 upload can't connect, hold **BOOT**, press **RESET**, release **BOOT**, upload,
 then press RESET.
 
-The bridge boots with: LINK USB, DHCP, hostname `widscan58-xxxx` (the last
+The bridge boots with: LINK USB, DHCP, hostname `c5netbridge-xxxx` (the last
 four hex digits of its MAC), node port **2217**, console port **2218**, pass
 beeps on.
 
@@ -136,7 +136,7 @@ boot uses. `BEEP` settings take effect at once.
 
 | Command | Does |
 |---|---|
-| `INFO` | `widscan58-bridge\|<version>\|<MAC>\|<IP>\|<hostname>` |
+| `INFO` | `c5netbridge\|<version>\|<MAC>\|<IP>\|<hostname>` |
 | `STATUS?` | JSON: Ethernet, IP, LED state, link, C5 state, clients, owner, byte, probe and error counters, heap |
 | `PENDING?` | The settings the next boot will use |
 | `NET DHCP` | Address by DHCP (default) |
@@ -266,9 +266,11 @@ S3-ETH: its RGB LED (blue). `STATUS?` reports the same as `led`.
 - **USB-C and PoE together** on the P4-ETH: not verified that both may feed
   the board at once. Flash on the bench with the Ethernet cable out, or
   check the schematic first.
-- **Names say Widscan58** (hostname `widscan58-xxxx`, mDNS
-  `_widscan58._tcp`, `INFO widscan58-bridge`) whatever the C5 runs. Use
-  `NAME` per gate.
+- **Renamed bridge (version after c25deda):** the default hostname is now
+  `c5netbridge-xxxx` (was `widscan58-xxxx`), the mDNS service
+  `_c5netbridge._tcp` and the `INFO` reply `c5netbridge|…`. A bridge with
+  saved settings keeps its old hostname until `NAME c5netbridge-xxxx`, `SAVE`,
+  `REBOOT`; then update RotorHazard's `socket://` URL.
 - The S3-ETH bridge and the Widscan58 UART patch are built but have not run
   on hardware.
 

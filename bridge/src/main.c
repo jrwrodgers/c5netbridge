@@ -1,5 +1,5 @@
-/* Widscan58 network bridge for the Waveshare ESP32-S3-ETH: RotorHazard's
- * serial node protocol between a TCP port and a Widscan58 C5 (UART or the
+/* c5netbridge for the Waveshare ESP32-S3-ETH: RotorHazard's
+ * serial node protocol between a TCP port and a C5 timing node (UART or the
  * C5's USB). GPL-3.0-or-later. See README.md at the repo root. */
 #include "driver/gpio.h"
 #include "esp_event.h"

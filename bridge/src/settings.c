@@ -26,7 +26,7 @@ void settings_defaults(settings_t *s) {
     s->dhcp = 1;
     uint8_t mac[6] = {0};
     esp_read_mac(mac, ESP_MAC_ETH);
-    snprintf(s->hostname, sizeof(s->hostname), "widscan58-%02x%02x", mac[4], mac[5]);
+    snprintf(s->hostname, sizeof(s->hostname), "c5netbridge-%02x%02x", mac[4], mac[5]);
     s->beep = BEEP_PASS;
     s->beep_vol = 70;
     s->beep_pitch = BEEP_PITCH_FIXED;

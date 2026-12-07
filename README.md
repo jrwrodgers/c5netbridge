@@ -70,7 +70,7 @@ RotorHazard (socket:// branch) ──TCP, TCP_NODELAY──► netbridge.py ─�
 pip install pyserial
 python tools/netbridge.py --stats 10              # the only Espressif USB device, TCP port 2217
 python tools/netbridge.py -p COM7 --listen 127.0.0.1
-python tools/netbridge.py --firmware c5mk         # FPVGate C5MK: nothing is sent to the C5 on open
+python tools/netbridge.py --open-cmd ""           # FPVGate C5MK: nothing is sent to the C5 on open
 ```
 
 In RotorHazard: Advanced Settings → Hardware → Serial Ports, add
@@ -81,8 +81,8 @@ web UI and other tools first: only one program can hold the C5's serial port.
 It behaves as the hardware bridge does:
 
 - **Port open.** DTR and RTS cleared, as RotorHazard does. After `--settle`
-  seconds (2) it sends Widscan58 `PROTOCOL RH` (not with `--firmware c5mk`
-  or `--no-rh-mode`).
+  seconds (2) it sends `--open-cmd`, by default Widscan58's `PROTOCOL RH`
+  (`--open-cmd ""` sends nothing).
 - **Listens only while the C5 is there**, so RotorHazard notices a node that
   appears later. Unplugged: clients are dropped and the port is retried every
   second.

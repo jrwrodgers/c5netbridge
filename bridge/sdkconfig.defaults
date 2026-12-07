@@ -1,4 +1,4 @@
-# Widscan58 bridge. GPL-3.0-or-later.
+# c5netbridge. GPL-3.0-or-later.
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"

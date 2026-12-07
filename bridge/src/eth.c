@@ -64,9 +64,9 @@ static void on_ip(void *arg, esp_event_base_t base, int32_t id, void *data) {
 static void mdns_start(void) {
     if (mdns_init() != ESP_OK) return;
     mdns_hostname_set(S.hostname);
-    mdns_instance_name_set("Widscan58 network bridge");
+    mdns_instance_name_set("c5netbridge");
     mdns_txt_item_t txt[] = {{"ver", esp_app_get_description()->version}, {"link", link_mode_name(S.link)}};
-    mdns_service_add(NULL, "_widscan58", "_tcp", S.tcp_port, txt, sizeof(txt) / sizeof(txt[0]));
+    mdns_service_add(NULL, "_c5netbridge", "_tcp", S.tcp_port, txt, sizeof(txt) / sizeof(txt[0]));
 }
 
 esp_err_t eth_start(void) {

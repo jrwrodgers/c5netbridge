@@ -81,10 +81,10 @@ Nothing changes in the bridge firmware:
    (`"c5":"usb_open"`) and the IP. Optional: `C5 status` for
    C5MK's own status line.
 6. From the RotorHazard PC:
-   `python tools/rtt_check.py socket://widscan58-xxxx.local:2217` (8 seats, round
+   `python tools/rtt_check.py socket://c5netbridge-xxxx.local:2217` (8 seats, round
    trips), then stop it.
 7. RotorHazard (the `socket-serial-ports` branch): add
-   `socket://widscan58-xxxx.local:2217` to `SERIAL_PORTS`, restart, and check
+   `socket://c5netbridge-xxxx.local:2217` to `SERIAL_PORTS`, restart, and check
    8 seats, frequencies, live RSSI, and calibrate EnterAt/ExitAt.
 8. Failure tests: reboot the C5 (unplug J3 lead and back), pull the Ethernet
    cable, restart RotorHazard. Each time the seats should come back without a
@@ -92,8 +92,8 @@ Nothing changes in the bridge firmware:
 
 ### The PC bridge
 
-For a C5MK on the PC's own USB: `python tools/netbridge.py --firmware c5mk`. The
-default (`widscan58`) sends `PROTOCOL RH` after opening the port, which a
+For a C5MK on the PC's own USB: `python tools/netbridge.py --open-cmd ""`. The
+default sends Widscan58's `PROTOCOL RH` after opening the port, which a
 C5MK already in node mode would take as RotorHazard bytes.
 
 ## Option B: LINK UART (C5MK `c5mkaio_rhuart`)
@@ -166,8 +166,4 @@ its credit, not in this repo. Once tested it can be offered upstream.
 
 ## Other bridge changes worth making
 
-- Firmware-neutral names: the bridge's default hostname `widscan58-xxxx`,
-  mDNS service `_widscan58._tcp` and `INFO widscan58-bridge` (e.g.
-  `c5bridge-xxxx`). Changing the hostname changes the `socket://` URL of
-  gates already set up, so do it once, before more gates exist.
 - The Manual's C5 setup section: a short pointer to this page.

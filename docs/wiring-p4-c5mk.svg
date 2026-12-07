@@ -43,7 +43,7 @@
   <text x="783" y="234" text-anchor="middle" fill="#178a3a" font-size="11">tested 2026-12-03 with C5MK 1.3.0: 1.0 ms round trip</text>
 
   <path d="M170,88 C420,60 700,70 780,118" fill="none" stroke="#7a3fb0" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arr)"/>
-  <text x="470" y="72" text-anchor="middle" fill="#7a3fb0" font-family="Consolas, monospace" font-size="12">"SERIAL_PORTS": ["socket://widscan58-xxxx.local:2217"]</text>
+  <text x="470" y="72" text-anchor="middle" fill="#7a3fb0" font-family="Consolas, monospace" font-size="12">"SERIAL_PORTS": ["socket://c5netbridge-xxxx.local:2217"]</text>
 
   <g font-family="Consolas, monospace" font-size="12">
     <text x="20" y="250" fill="#333">J3:  1 VCC_5V → VBUS (red)   2 D− → D− (white)   3 D+ → D+ (green)   4 GND → GND (black)</text>
